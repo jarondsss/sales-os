@@ -1,6 +1,6 @@
 # Sales OS
 
-**v0.1.0 · Fase 8 selesai · 25 November 2026 (WIB)**
+**v0.1.0 · Fase 9 selesai · 25 November 2026 (WIB)**
 
 Sales OS adalah alat kerja pribadi Juan untuk mengelola prospek pembeli mobil pertama, terutama pembelian kredit. Target kerja awal **4 SPK per bulan** atau sekitar 1 per minggu. SPK (Surat Pemesanan Kendaraan), approval leasing, dan serah terima unit dicatat sebagai metrik terpisah.
 
@@ -21,7 +21,8 @@ Sales OS adalah alat kerja pribadi Juan untuk mengelola prospek pembeli mobil pe
 - [x] Environment Vercel sudah diisi dengan konfigurasi spreadsheet uji dan secret sesi khusus Vercel. Redeploy berstatus Ready. Halaman awal, respons HTTP 401 tanpa sesi, dan redirect Auth.js ke Google terverifikasi.
 - [x] Callback Google untuk Vercel sudah ditambahkan. Login akun Juan berhasil dan form terverifikasi pada lebar 390 px. Target di spreadsheet uji disimpan dari 4 ke 5, terbaca setelah reload, lalu dipulihkan ke 4 dan dicek ulang.
 - [x] Form impor `INBOUND` menerima batch JSON setelah login. Baris valid disimpan di `MASTER_LEADS`, hasil per baris di `RAW_IMPORT`, dan ringkasan di `ENGINE_LOGS`. Uji replay, deduplikasi lintas file, dan request paralel lolos di spreadsheet dummy.
-- [x] Form uji intent dan scoring tersedia setelah login. OpenRouter gratis berhasil mengenali sampel dummy intent tinggi dan rendah. Uji fallback manual, skor, dan cakupan `unknown` lolos. Hasil penilaian tampil sebagai simulasi sebelum integrasi CRM.
+- [x] OpenRouter gratis berhasil mengenali sampel dummy intent tinggi dan rendah. Uji fallback manual, skor, dan cakupan `unknown` lolos. Form penilaian tersedia untuk simulasi dan penyimpanan skor di detail lead.
+- [x] CRM menyediakan ringkasan bulanan, filter prospek, pipeline, follow-up, histori impor, dan pengaturan target. Lead dummy diuji dari impor, izin kontak, follow-up, dan skor hingga SPK, approval, delivery, serta opt-out. Data uji dibersihkan setelah verifikasi desktop dan mobile.
 
 Gunakan folder dan spreadsheet milik Juan di atas untuk konfigurasi aplikasi.
 
@@ -120,7 +121,7 @@ Impor yang tersedia saat ini menerima file JSON untuk sumber `INBOUND`. Gunakan 
 1. Mulai dengan inbound atau upload CSV, JSON, dan XLSX. Setelah impor stabil, tambahkan sumber satu per satu. Kandidatnya meliputi sinyal minat di forum/posting publik, direktori bisnis dan Maps untuk kemitraan UMKM, direktori perusahaan untuk employee benefit, serta marketplace untuk intel harga dan promo. Cek ketentuan dan tujuan penggunaan tiap sumber sebelum mengaktifkannya.
 2. Simpan batch mentah di Drive dan staging di `RAW_IMPORT`. Validasi format, normalisasi tanggal/area/kontak yang sah, dan cek duplikat melalui ID sumber atau kunci yang disepakati. Impor ulang batch yang sama harus menghasilkan satu record per lead. Simpan ringkasan hasil dan arahkan batch bermasalah ke `Failed` dengan alasan yang bisa diperbaiki.
 3. Sales OS memetakan catatan ke label sinyal yang telah ditentukan. OpenRouter menerima label tersebut dan mengembalikan tingkat intent. Aplikasi memvalidasi respons. Saat model gagal, kena limit, atau bukti ambigu, intent bernilai `unknown` sampai dipilih manual.
-4. Form uji menghitung skor dan menunjukkan rincian faktor. Penyimpanan penilaian per lead dan alur follow-up masuk fase CRM. Draft outreach bisa disiapkan untuk review Juan. Pengiriman dilakukan manual setelah status izin diperiksa.
+4. Form penilaian menghitung skor dan menunjukkan rincian faktor. Dari detail lead, Juan bisa menyimpan intent, skor, dan alasan penilaian ke `MASTER_LEADS`. Draft outreach bisa disiapkan untuk review Juan. Pengiriman dilakukan manual setelah status izin diperiksa.
 
 | Faktor scoring uji | Bobot |
 | --- | ---: |
@@ -137,14 +138,16 @@ Band awal **Hot 80–100**, **Warm 60–79**, **Potential 40–59**, dan **Cold 
 
 | Halaman | Pekerjaan yang bisa dilakukan |
 | --- | --- |
-| Overview | Pantau SPK bulanan, funnel, approval, dan delivery per channel |
-| Lead Intelligence | Cari prospek berdasarkan area, produk, izin kontak, intent, dan skor |
-| Data Center | Impor file, cek hasil validasi, dan review error batch |
-| Sales Pipeline | Pindahkan kartu Kanban dan lihat riwayat tahap |
-| Daily Action | Lihat follow-up jatuh tempo dan catat hasil komunikasi |
-| Settings | Kelola target, area, dan status integrasi |
+| Ringkasan | Pantau SPK bulanan, distribusi pipeline, approval rate, delivery, dan hasil per sumber |
+| Prospek | Cari lead, filter area, produk, izin, intent, dan skor. Edit profil serta simpan evaluasi dari detail lead |
+| Impor | Impor batch JSON inbound, lihat validasi per baris dan riwayat batch terakhir |
+| Pipeline | Buka kartu dari tahap saat ini dan pindahkan lewat kontrol di detail. Riwayat tahap tersimpan di `PIPELINE` |
+| Follow-up | Lihat tugas jatuh tempo, terjadwal, dan selesai. Catat komunikasi dan perubahan izin dari detail lead |
+| Pengaturan | Ubah target SPK dan lihat area penjualan dari `SETTINGS` |
 
-Alur CRM utama **New → Contacted → Responded → Qualified → Credit Simulation → Appointment / Test Drive → Negotiation → SPK → Leasing Survey → Credit Approval → Delivery → After Sales → Referral**. Pengajuan yang ditolak masuk `Review` atau `Lost` dengan alasan. Catat perubahan tahap dan tanggalnya supaya waktu follow-up serta drop-off bisa dihitung.
+Alur CRM utama **New → Contacted → Responded → Qualified → Credit Simulation → Appointment / Test Drive → Negotiation → SPK → Leasing Survey → Credit Approval → Delivery → After Sales → Referral**. Pengajuan kredit yang ditolak masuk `Review`. Setelah SPK aktif dibatalkan, lead bisa dinilai ulang atau ditutup sebagai `Lost` dengan alasan. Perubahan tahap dan tanggal tersimpan di `PIPELINE`.
+
+SPK tunai bisa lanjut dari `SPK` ke `Delivery`. SPK kredit harus melalui `Leasing Survey` dan approval. Catat pembatalan sebelum delivery untuk memisahkan pembatalan dari jumlah SPK ditandatangani. Opt-out membatalkan follow-up terbuka dan menahan pembuatan tugas atau pencatatan kontak outbound baru.
 
 Backlog setelah alur inti berjalan mencakup reminder, briefing harian, review mingguan/bulanan, konten marketing, dan simulasi kredit dari skema resmi. Simulasi kredit dan analitik lanjutan punya fase tersendiri setelah dashboard inti tervalidasi.
 
@@ -197,7 +200,7 @@ Simpan secret aplikasi di Vercel Environment Variables dan `.env.local` untuk pe
 - [x] **6. Vercel.** Koneksi repo, env spreadsheet uji, build, callback Google, login, proteksi API, dan baca-tulis dari tampilan mobile deployment terverifikasi.
 - [x] **7. Data processing.** Impor JSON `INBOUND` lolos dengan 1 baris valid, 1 duplikat ber-`Lead ID` sama, dan 1 invalid. Replay mengembalikan hasil yang sama. Uji penyimpanan, konflik isi file, dua impor paralel, dan pembersihan baris uji lulus.
 - [x] **8. OpenRouter.** Klasifikasi sampel dummy dengan model gratis, validasi skema output, fallback saat 429/timeout/respons invalid, dan scoring berbobot dengan cakupan `unknown` lolos uji.
-- [ ] **9. Dashboard & CRM.** Jalankan satu lead dummy dari intake sampai SPK/delivery, cek riwayat follow-up, opt-out, KPI, dan penggunaan dari HP.
+- [x] **9. Dashboard & CRM.** Lead dummy berhasil diproses dari intake hingga SPK kredit, approval, dan delivery. Uji mobile 390 px mencakup pencatatan izin, riwayat kontak dan follow-up, opt-out, serta skor tersimpan. KPI bulan WIB, pembersihan data uji, dan build desktop lolos.
 - [ ] **10. Scraping & automation.** Pilot satu sumber yang disetujui, lalu jadwalkan pemindaian/impor dan reminder setelah uji manual lolos. Verifikasi logging serta retry tanpa duplikasi.
 
 Estimasi lama tujuh hari adalah gambaran awal MVP. Jadwal aktual mengikuti kesiapan akses, kualitas data, dan uji tiap fase.
@@ -236,5 +239,6 @@ Rencana tambahan bulanan **US$20 untuk hosting + Rp0–700.000 untuk scraping da
 | 25 Nov 2026 | Juan menambahkan callback Vercel di Google. Login, form mobile, simpan, dan baca balik data uji berhasil. Nilai awal dipulihkan. Fase 6 selesai untuk deployment uji Hobby. |
 | 25 Nov 2026 | Fase 7 selesai. Impor JSON, hasil validasi per baris, dan deduplikasi terverifikasi melalui browser lokal dan Sheets API di spreadsheet dummy. |
 | 25 Nov 2026 | Fase 8 selesai. Klasifikasi OpenRouter memakai label sinyal, dengan fallback manual dan aturan scoring berbobot. Sampel dummy dan kondisi gagal teruji. |
+| 25 Nov 2026 | Fase 9 selesai. Dashboard dan CRM terhubung ke Sheets. Uji lead dummy sampai delivery, opt-out, skor per lead, dan KPI bulanan lulus. Data uji dipulihkan ke kondisi sebelum tes. |
 
 Sumber rencana dan keputusan. [Percakapan awal Sales OS](chatgpt-conversation://6b066b3c-bf58-83ec-b37c-d4691940a1ed)

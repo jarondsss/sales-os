@@ -11,7 +11,7 @@ const example = JSON.stringify({
   rows: [{ source_record_id: "contoh-001", lead_name: "Prospek Dummy", area: "Ciputat" }],
 }, null, 2);
 
-export default function LeadImportForm() {
+export default function LeadImportForm({ onImported }: { onImported?: () => void } = {}) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [report, setReport] = useState<Report | null>(null);
@@ -40,6 +40,7 @@ export default function LeadImportForm() {
       }
       setReport(data);
       setMessage(data.replayed ? "Batch sudah pernah diproses. Hasil sebelumnya ditampilkan." : "Batch selesai diproses.");
+      onImported?.();
     } catch {
       setMessage("Batch belum bisa diproses. Coba lagi dengan file yang sama.");
     } finally {

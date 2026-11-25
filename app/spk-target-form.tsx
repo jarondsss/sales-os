@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 
 const targetUrl = "/api/settings/spk-target";
 
-export default function SpkTargetForm() {
+export default function SpkTargetForm({ onSaved }: { onSaved?: () => void } = {}) {
   const [target, setTarget] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("Memuat target SPK…");
@@ -40,6 +40,7 @@ export default function SpkTargetForm() {
       });
       const data = await response.json();
       setMessage(response.ok ? `Target tersimpan. ${data.monthlySpkTarget} SPK per bulan.` : data.error);
+      if (response.ok) onSaved?.();
     } catch {
       setMessage("Target belum bisa disimpan. Coba lagi.");
     } finally {

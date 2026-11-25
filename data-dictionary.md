@@ -43,7 +43,13 @@ Gunakan bulan kalender `Asia/Jakarta`. Hitung SPK dari `spk_id` unik dengan tang
 - `buying_intent` memakai `high`, `medium`, `low`, atau `unknown`. Pilihan manual didahulukan. Catatan dipetakan ke label sinyal, dan label tersebut yang dikirim ke OpenRouter untuk uji klasifikasi.
 - Bobot intent, budget, timeline, respons, produk, dan area masing-masing 30, 20, 20, 15, 10, dan 5. Bukti kuat mendapat bobot penuh, sebagian mendapat setengah bobot, dan faktor yang diketahui tidak cocok mendapat nol. Faktor `unknown` mendapat nol poin dan tidak dihitung ke cakupan.
 - Skor dibulatkan ke integer. Bila cakupan bukti di bawah 60%, band prioritas belum diberikan. Bila semua faktor `unknown`, skor juga belum diberikan.
-- Hasil form uji ditampilkan bersama sumber penilaian dan rincian poin. Penulisan `lead_score` dan `score_reason` per lead menyusul pada fase CRM.
+- Hasil penilaian tampil bersama sumber dan rincian poin. Saat disimpan dari detail lead, CRM mencatat `buying_intent`, `lead_score`, dan `score_reason` berisi faktor serta cakupan bukti.
+
+## Transaksi CRM
+
+- Follow-up dan kontak outbound memerlukan kanal dengan status `granted` dan bukti izin. Perubahan izin dicatat di `CONTACT_LOG`. Opt-out dan penarikan izin membatalkan tugas terbuka dalam transaksi yang sama.
+- SPK baru dicatat dari tahap `Negotiation`. `leasing_status` dimulai sebagai `pending` untuk kredit atau `not_required` untuk tunai. Keputusan kredit dan delivery dicatat bersama perpindahan tahap yang sesuai. Pembatalan dicatat terpisah dari tanggal tanda tangan.
+- CRM menyimpan satu jurnal metadata per aksi agar pengiriman ulang dengan `requestId` yang sama bisa terkonfirmasi tanpa menggandakan catatan. Pertahankan metadata jurnal bersama baris CRM yang terkait.
 
 ## Skenario uji manual
 
