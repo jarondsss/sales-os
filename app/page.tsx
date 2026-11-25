@@ -1,4 +1,5 @@
-import { auth, signIn, signOut } from "../auth";
+import { auth, isAllowedEmail, signIn, signOut } from "../auth";
+import SpkTargetForm from "./spk-target-form";
 
 export default async function Home() {
   const session = await auth();
@@ -6,9 +7,10 @@ export default async function Home() {
   return (
     <main>
       <h1>Sales OS</h1>
-      {session?.user?.email ? (
+      {isAllowedEmail(session?.user?.email) ? (
         <>
-          <p>Login berhasil sebagai {session.user.email}.</p>
+          <p>Login berhasil sebagai {session?.user?.email}.</p>
+          <SpkTargetForm />
           <form action={async () => {
             "use server";
             await signOut({ redirectTo: "/" });

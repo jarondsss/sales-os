@@ -1,6 +1,6 @@
 # Sales OS
 
-**v0.1.0 · Fase 4 selesai · 25 November 2026 (WIB)**
+**v0.1.0 · Fase 5 selesai · 25 November 2026 (WIB)**
 
 Sales OS adalah alat kerja pribadi Juan untuk mengelola prospek pembeli mobil pertama, terutama pembelian kredit. Target kerja awal **4 SPK per bulan** atau sekitar 1 per minggu. SPK (Surat Pemesanan Kendaraan), approval leasing, dan serah terima unit dicatat sebagai metrik terpisah.
 
@@ -16,7 +16,8 @@ Sales OS adalah alat kerja pribadi Juan untuk mengelola prospek pembeli mobil pe
 - [x] Uji tulis service account lolos di spreadsheet terpisah. Nilai dummy berhasil ditulis, dibaca kembali, lalu dihapus. Sel uji terverifikasi kosong. [Spreadsheet uji fase 3](https://docs.google.com/spreadsheets/d/1D4RDoVq92S8GTS6abUsC0eN-tosnvuXd8eDHwQja89A/edit)
 - [x] Login Google OAuth lokal melalui Auth.js berhasil. Juan mengonfirmasi berhasil masuk ke Sales OS di `http://localhost:3000`.
 - [x] Repo GitHub `jarondsss/sales-os` terverifikasi private. `.env.example` mendokumentasikan variabel konfigurasi dan `.gitignore` mengecualikan env lokal serta output kerja. [Repo Sales OS](https://github.com/jarondsss/sales-os)
-- [ ] Integrasi Sheets dari aplikasi dan deployment Vercel masih pending.
+- [x] Halaman setelah login bisa membaca dan menyimpan target SPK bulanan melalui API. Uji aplikasi lokal membaca target 4 SPK dari Master Database. Uji simpan dan reload lolos di spreadsheet uji, lalu nilai awal dipulihkan.
+- [ ] Deployment Vercel dan callback OAuth produksi masih pending.
 
 Gunakan folder dan spreadsheet milik Juan di atas untuk konfigurasi aplikasi.
 
@@ -186,7 +187,7 @@ Simpan secret aplikasi di Vercel Environment Variables dan `.env.local` untuk pe
 - [x] **2. Master Database.** Google Sheets operasional dan data dictionary terverifikasi di Drive Juan. Alur manual dummy diuji di workbook awal dan baris uji sudah dibersihkan.
 - [x] **3. Google Cloud.** Drive API, Sheets API, akses baca service account, dan uji tulis dummy terverifikasi. Juan mengonfirmasi login Google OAuth lokal berhasil.
 - [x] **4. GitHub.** Repo private terverifikasi. `.gitignore` mengecualikan file rahasia dan `.env.example` berisi contoh konfigurasi tanpa secret.
-- [ ] **5. Next.js.** Scaffold Next.js tersedia dan login lokal berhasil. Proteksi API data dan operasi baca/tulis Sheets dari aplikasi menyusul.
+- [x] **5. Next.js.** Login lokal dan pengaturan target SPK tersedia. `GET` dan `PUT` di `/api/settings/spk-target` memerlukan sesi akun yang diizinkan. `PUT` menerima `monthlySpkTarget` sebagai bilangan bulat positif dan menyimpan nilai pada baris `monthly_spk_target` di `SETTINGS`. Build dan uji baca-tulis aplikasi lolos.
 - [ ] **6. Vercel.** Sambungkan repo, atur environment dan redirect URI, lalu cek login, proteksi akses, dan tampilan mobile pada deployment uji.
 - [ ] **7. Data processing.** Uji batch berisi baris valid, duplikat, dan invalid. Impor dua kali dan cek hasil, laporan error, dan konsistensi `Lead ID`.
 - [ ] **8. OpenRouter.** Uji klasifikasi pada sampel aman, validasi output, lalu uji fallback saat limit atau respons tidak valid. Uji scoring rule-based termasuk faktor `unknown`.
@@ -223,5 +224,6 @@ Rencana tambahan bulanan **US$20 untuk hosting + Rp0–700.000 untuk scraping da
 | 25 Nov 2026 | Uji tulis dummy lolos di spreadsheet terpisah. Next.js dan Auth.js berjalan lokal dengan redirect Google yang terverifikasi. Login akun Juan hingga sesi terbentuk masih pending. |
 | 25 Nov 2026 | Juan mengonfirmasi login Google OAuth lokal berhasil. Fase 3 selesai. |
 | 25 Nov 2026 | Repo GitHub private `jarondsss/sales-os` terverifikasi. Contoh env dan aturan Git untuk env lokal sudah disiapkan. |
+| 25 Nov 2026 | Fase 5 selesai. API dan form target SPK terhubung ke Google Sheets. Akses tanpa sesi, akun di luar allowlist, request lintas origin, dan nilai negatif ditolak saat uji. |
 
 Sumber rencana dan keputusan. [Percakapan awal Sales OS](chatgpt-conversation://6b066b3c-bf58-83ec-b37c-d4691940a1ed)
