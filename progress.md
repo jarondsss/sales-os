@@ -1,0 +1,227 @@
+# Sales OS
+
+**v0.1.0 · Fase 4 selesai · 25 November 2026 (WIB)**
+
+Sales OS adalah alat kerja pribadi Juan untuk mengelola prospek pembeli mobil pertama, terutama pembelian kredit. Target kerja awal **4 SPK per bulan** atau sekitar 1 per minggu. SPK (Surat Pemesanan Kendaraan), approval leasing, dan serah terima unit dicatat sebagai metrik terpisah.
+
+## Status sekarang
+
+- [x] Rangkuman rencana, keputusan, dan daftar kebutuhan tersedia di `progress.md`.
+- [x] Folder Drive `sales-os` dan 23 subfolder sudah tersedia di akun `anjurondali@gmail.com`. [Folder Sales OS](https://drive.google.com/drive/folders/1uhzFCI0t2wUaV-tA0vPopJhkxK8RDRKb)
+- [x] Master Database dibuat sebagai Google Sheets di `01-Database`. Terverifikasi 12 tab, zona waktu Asia/Jakarta, referensi empat model awal, serta target 4 SPK per bulan. [Sales Master Database](https://docs.google.com/spreadsheets/d/1d-Fs_lAw8Q0dVfvLL8wuGaG7z9G_BkSFhLJOpmEGUyo/edit)
+- [x] Data dictionary dan aturan kerja tersimpan di `00-System`. Salinan workspace tersedia di `data-dictionary.md`. [Folder 00-System](https://drive.google.com/drive/folders/1QxWg3qtzCVedOTGqb1mH388JOOKbFr1u)
+- [x] Uji manual di workbook awal menghasilkan satu lead dari batch tiga baris. Duplikat menunjuk ke lead yang sama, baris invalid tertahan, dan follow-up dibatalkan setelah opt-out. Semua baris dummy sudah dibersihkan. Workbook operasional Juan dibuat dari template kosong dan isi awalnya sudah dicek.
+- [x] `.env.local` sudah dibuat dan diisi. `.gitignore` mengecualikan file env lokal. Autentikasi service account Google, OpenRouter API key, dan token Apify berhasil diuji.
+- [x] Drive API dan Sheets API sudah aktif. Service account berhasil membaca folder `sales-os` dan Master Database lewat API. Izin service account terverifikasi sebagai **Viewer** di folder dan **Editor** di spreadsheet.
+- [x] Uji tulis service account lolos di spreadsheet terpisah. Nilai dummy berhasil ditulis, dibaca kembali, lalu dihapus. Sel uji terverifikasi kosong. [Spreadsheet uji fase 3](https://docs.google.com/spreadsheets/d/1D4RDoVq92S8GTS6abUsC0eN-tosnvuXd8eDHwQja89A/edit)
+- [x] Login Google OAuth lokal melalui Auth.js berhasil. Juan mengonfirmasi berhasil masuk ke Sales OS di `http://localhost:3000`.
+- [x] Repo GitHub `jarondsss/sales-os` terverifikasi private. `.env.example` mendokumentasikan variabel konfigurasi dan `.gitignore` mengecualikan env lokal serta output kerja. [Repo Sales OS](https://github.com/jarondsss/sales-os)
+- [ ] Integrasi Sheets dari aplikasi dan deployment Vercel masih pending.
+
+Gunakan folder dan spreadsheet milik Juan di atas untuk konfigurasi aplikasi.
+
+## Target dan asumsi operasional
+
+| Parameter | Hipotesis awal |
+| --- | --- |
+| Segmen | Pembeli mobil pertama, terutama kredit |
+| Area utama | Pamulang, Ciputat, Tangerang Selatan |
+| Area sekunder | BSD, Serpong, Tangerang |
+| Produk utama | Ayla dan Sigra |
+| Produk sekunder | Xenia dan Rocky |
+| Channel uji | Inbound dan referral, konten edukasi, komunitas yang relevan, leads dealer, canvassing, pameran, dan kemitraan UMKM/perusahaan |
+
+Area, produk, dan target aktivitas bisa disesuaikan setelah dealer memberi wilayah resmi, produk yang tersedia, dan aturan pemasaran. Simulasi awal untuk 26 hari kerja memakai 800 prospek → 200 respons → 80 qualified → 40 konsultasi kredit → 16 hot → 4 SPK → estimasi 2–3 delivery. Rasio prospek ke SPK dalam simulasi 0,5%. Validasi asumsi setelah dua minggu menggunakan jumlah prospek unik dan conversion aktual per channel. Ramp-up yang dibahas adalah 1–2 SPK di bulan pertama, 2–3 di bulan kedua, dan 3–4 di bulan ketiga. Angka ini berupa hipotesis kerja sampai data cabang tersedia.
+
+## Keputusan dan stack
+
+| Komponen | Rencana | Status keputusan |
+| --- | --- | --- |
+| Deployment | Vercel sebagai hosting utama | Dipilih Juan |
+| Pusat data | Google Drive untuk file dan arsip, satu Google Sheets untuk data operasional | Dipilih sebagai satu workflow mengikuti konsep MasterMove |
+| Aplikasi | Next.js + TypeScript, Tailwind CSS, shadcn/ui, Recharts | Stack rencana MVP |
+| Backend | Next.js API routes server-side, Google Drive API dan Sheets API | Stack rencana MVP |
+| Akses | Auth.js + Google OAuth, satu akun yang diizinkan, mobile-first | Default MVP dari pembahasan |
+| Repo | GitHub private, `jarondsss/sales-os` | Sudah dibuat dan visibilitasnya terverifikasi |
+| AI aplikasi | OpenRouter untuk klasifikasi, `openrouter/free` sebagai model awal untuk uji | Rencana, model final menyusul hasil uji |
+| Riset dan development | ChatGPT Plus untuk riset manual, Codex untuk development | Rencana operasional |
+| Scraping dan batch | Python lokal atau Apify sebagai runner terpisah dari Vercel | Pilihan runner per sumber masih terbuka |
+| Penjadwalan | Google Apps Script setelah alur manual stabil | Rencana fase akhir |
+| Skoring | Rule-based 0–100, `Lead ID` sebagai penghubung CRM | Rencana MVP |
+
+ChatGPT Plus dipakai untuk riset manual. Aplikasi menggunakan API key OpenRouter sendiri. Penggunaan OpenAI API memiliki penagihan terpisah dari Plus. Akses ChatGPT ke Drive bersifat opsional dan bergantung pada koneksi serta izin akun. [OpenAI Help Center](https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus) · [OpenRouter Free Models](https://openrouter.ai/collections/free-models)
+
+## Arsitektur
+
+```mermaid
+flowchart LR
+    Source[Inbound and approved sources] --> Collect[Manual import or external scraper]
+    Collect --> Raw[Google Drive raw files]
+    Raw --> Process[Validate, normalize and deduplicate]
+    Process --> AI[OpenRouter intent classification]
+    Process --> Score[Rule-based scoring and human review]
+    AI --> Score
+    Score --> Sheets[Google Sheets Master Database]
+    User[Juan on mobile or desktop] --> Login[Google OAuth]
+    Login --> App[Next.js dashboard on Vercel]
+    App --> API[Protected server API routes]
+    API --> Sheets
+    API --> Raw
+    GitHub[Private GitHub repository] --> App
+    Schedule[Google Apps Script schedule] --> Process
+```
+
+Vercel menjalankan dashboard, CRM, dan operasi API singkat, termasuk klasifikasi satu record jika dibutuhkan. Python atau Apify menangani scraping serta batch panjang. Saat penjadwalan dibutuhkan, Apps Script memindai file baru secara berkala atau memicu pekerjaan yang sudah disiapkan. Desain autentikasi antarproses ditetapkan sebelum job terjadwal diaktifkan.
+
+### Struktur Google Drive
+
+```text
+sales-os/
+├── 00-System/           # Architecture, Business Rules, Data Dictionary
+├── 01-Database/         # Sales Master Database (Google Sheets)
+├── 02-Scraping/
+│   ├── Raw/
+│   ├── Processed/
+│   ├── Failed/
+│   └── Archive/
+├── 03-Intelligence/     # Market Research, Competitor Research, Product Knowledge
+├── 04-Marketing/        # Copywriting, Content, Campaign
+├── 05-Reports/          # Daily, Weekly, Monthly
+└── 06-Engine/           # Prompt Library, Workflow Configuration, Scraping Logs
+```
+
+### Master Database
+
+| Tab | Isi |
+| --- | --- |
+| `MASTER_LEADS` | Satu record per `Lead ID`, sumber dan URL, area, kontak jika boleh dipakai, izin/opt-out, intent, produk, metode bayar, timeline, budget DP/cicilan sukarela, skor, dan catatan |
+| `RAW_IMPORT` | Staging per batch, referensi file sumber, dan hasil validasi |
+| `CONTACT_LOG` | Riwayat komunikasi per `Lead ID` |
+| `FOLLOW_UP` | Tanggal, tugas, dan status tindak lanjut |
+| `PIPELINE` | Tahap saat ini dan riwayat perpindahan |
+| `SPK_TRACKER` | Tanggal SPK, status leasing, pembatalan, dan delivery |
+| `PRODUCT_CATALOG`, `LEASING` | Produk, harga, promo, dan skema kredit resmi dengan masa berlaku |
+| `CAMPAIGNS`, `SOURCE_REGISTRY` | Performa channel, sumber, dan batas penggunaan datanya |
+| `ENGINE_LOGS`, `SETTINGS` | Ringkasan pemrosesan dan konfigurasi operasional tanpa secrets |
+
+### Referensi produk
+
+Gunakan katalog resmi Astra Daihatsu sebagai referensi model, varian, dan spesifikasi untuk `PRODUCT_CATALOG`. Ayla, Sigra, Xenia, dan Rocky yang masuk fokus awal tercantum di katalog. Konfirmasi harga OTR, stok, dan promo ke cabang sebelum dipakai untuk penawaran. [Katalog mobil baru Astra Daihatsu](https://www.astra-daihatsu.id/c/mobil-baru-daihatsu)
+
+## Ingest, klasifikasi, dan scoring
+
+1. Mulai dengan inbound atau upload CSV, JSON, dan XLSX. Setelah impor stabil, tambahkan sumber satu per satu. Kandidatnya meliputi sinyal minat di forum/posting publik, direktori bisnis dan Maps untuk kemitraan UMKM, direktori perusahaan untuk employee benefit, serta marketplace untuk intel harga dan promo. Cek ketentuan dan tujuan penggunaan tiap sumber sebelum mengaktifkannya.
+2. Simpan batch mentah di Drive dan staging di `RAW_IMPORT`. Validasi format, normalisasi tanggal/area/kontak yang sah, dan cek duplikat melalui ID sumber atau kunci yang disepakati. Impor ulang batch yang sama harus menghasilkan satu record per lead. Simpan ringkasan hasil dan arahkan batch bermasalah ke `Failed` dengan alasan yang bisa diperbaiki.
+3. OpenRouter mengekstrak sinyal intent dari teks yang sudah disaring. Validasi respons sesuai skema. Field tanpa bukti bernilai `unknown`. Saat model gagal atau kena limit, lanjutkan dengan review manual dan simpan status pemrosesan agar bisa dicoba lagi.
+4. Jalankan scoring dari data yang tersedia, simpan hasil dan alasannya, lalu upsert ke master. Draft outreach bisa disiapkan untuk review Juan. Pengiriman dilakukan manual setelah status izin diperiksa.
+
+| Faktor scoring usulan | Bobot |
+| --- | ---: |
+| Buying intent | 30% |
+| Kesesuaian budget yang disampaikan prospek | 20% |
+| Timeline pembelian | 20% |
+| Respons komunikasi | 15% |
+| Kesesuaian produk | 10% |
+| Kesesuaian area | 5% |
+
+Band awal **Hot 80–100**, **Warm 60–79**, **Potential 40–59**, dan **Cold 0–39**. Cara menghitung skor saat beberapa faktor `unknown` perlu disepakati di `Business Rules` dan diuji sebelum dipakai untuk antrean follow-up. Skor mengurutkan prioritas sales. Keputusan kelayakan kredit tetap di leasing.
+
+## Dashboard dan CRM MVP
+
+| Halaman | Pekerjaan yang bisa dilakukan |
+| --- | --- |
+| Overview | Pantau SPK bulanan, funnel, approval, dan delivery per channel |
+| Lead Intelligence | Cari prospek berdasarkan area, produk, izin kontak, intent, dan skor |
+| Data Center | Impor file, cek hasil validasi, dan review error batch |
+| Sales Pipeline | Pindahkan kartu Kanban dan lihat riwayat tahap |
+| Daily Action | Lihat follow-up jatuh tempo dan catat hasil komunikasi |
+| Settings | Kelola target, area, dan status integrasi |
+
+Alur CRM utama **New → Contacted → Responded → Qualified → Credit Simulation → Appointment / Test Drive → Negotiation → SPK → Leasing Survey → Credit Approval → Delivery → After Sales → Referral**. Pengajuan yang ditolak masuk `Review` atau `Lost` dengan alasan. Catat perubahan tahap dan tanggalnya supaya waktu follow-up serta drop-off bisa dihitung.
+
+Backlog setelah alur inti berjalan mencakup reminder, briefing harian, review mingguan/bulanan, konten marketing, dan simulasi kredit dari skema resmi. Simulasi kredit dan analitik lanjutan punya fase tersendiri setelah dashboard inti tervalidasi.
+
+## Kredensial dan input
+
+| Kebutuhan | Status dan pekerjaan tersisa |
+| --- | --- |
+| Google Cloud | Project tersedia. Drive API dan Sheets API aktif dan sudah dites dengan service account. |
+| Google OAuth | Kredensial lokal terisi. Juan mengonfirmasi login berhasil melalui callback `http://localhost:3000/api/auth/callback/google`. Tambahkan dan uji callback produksi saat URL Vercel tersedia. |
+| Akses server ke Drive/Sheets | Autentikasi dan akses baca terverifikasi. Folder memberi izin Viewer dan Master Database memberi izin Editor ke service account. Uji tulis, baca balik, dan pembersihan data dummy lolos di spreadsheet uji. |
+| Google Drive/Sheets | ID folder dan spreadsheet operasional sudah diisi di `.env.local` dan cocok dengan tautan pada bagian Status sekarang. |
+| GitHub dan Vercel | Repo GitHub private sudah tersedia. Tim/proyek Vercel, koneksi repo, pilihan paket, dan deployment URL masih pending. |
+| OpenRouter | API key lolos autentikasi. `openrouter/free` disiapkan untuk uji awal. Cek pengaturan privasi, kualitas klasifikasi, dan kuota saat integrasi. |
+| Apify | Token lolos autentikasi. Pilihan actor dan uji run menyusul jika Apify dipakai. |
+| Dealer dan leasing | Wilayah resmi, pricelist/promo aktif, skema leasing, kebijakan marketing, aturan penggunaan data prospek, pembagian leads, median SPK cabang, rasio approval, dan definisi KPI SPK/DO |
+
+Konfigurasi rencana, dengan nilai kosong untuk kredensial dan ID. Nama akhir mengikuti konfigurasi aplikasi saat scaffold dibuat.
+
+```dotenv
+AUTH_SECRET=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+ALLOWED_GOOGLE_EMAIL=
+GOOGLE_SERVICE_ACCOUNT_EMAIL=
+GOOGLE_PRIVATE_KEY=
+GOOGLE_DRIVE_FOLDER_ID=
+GOOGLE_SHEETS_ID=
+OPENROUTER_API_KEY=
+OPENROUTER_MODEL=openrouter/free
+APIFY_API_TOKEN=
+```
+
+Simpan secret aplikasi di Vercel Environment Variables dan `.env.local` untuk pengembangan lokal. Simpan token Apify di konfigurasi rahasia runner yang membutuhkannya. Abaikan `.env.local` di Git. Contoh konfigurasi di repo cukup berisi nama variabel. Akses OAuth untuk login dashboard dan akses service account untuk data diuji secara terpisah.
+
+## Privasi dan akses
+
+- Prioritaskan inbound dan kontak yang memang mengizinkan komunikasi sales. Catat sumber, tujuan penggunaan, izin, dan opt-out. Gunakan sinyal publik individu untuk riset dan review. Follow-up hanya masuk antrean saat ada dasar penggunaan kanal yang sesuai. Hentikan outreach saat prospek opt-out.
+- Kumpulkan data minimum untuk mengelola hubungan sales. Gunakan kanal resmi dealer/leasing untuk NIK, SLIK, slip gaji, rekening, dan dokumen kredit. Simpan hanya ringkasan budget yang diberikan prospek jika dibutuhkan untuk konsultasi.
+- Sebelum memanggil OpenRouter atau memakai ChatGPT, hilangkan nama, nomor telepon, alamat detail, dan detail pembiayaan pribadi dari payload. MVP cukup memakai teks intent yang disaring. Cek pengaturan privasi provider sesuai kebijakan dealer sebelum AI memakai data operasional. [OpenRouter Privacy and Data Logging](https://openrouter.ai/docs/guides/privacy/data-logging)
+- Batasi dashboard, API, dan data Drive/Sheets ke akun yang diizinkan. Uji akses tanpa login dan dari akun di luar allowlist, termasuk di preview. Pakai data dummy untuk development dan preview. Log cukup mencatat ID batch, jumlah record, dan status/error yang disaring.
+- Tetapkan aturan retensi serta penghapusan data bersama dealer sebelum impor real. Simpan akses ke data mentah dan arsip sebatas yang diperlukan untuk operasional.
+
+## Roadmap dan checklist
+
+- [x] **1. Google Drive.** Folder induk dan 23 subfolder terverifikasi di Drive Juan.
+- [x] **2. Master Database.** Google Sheets operasional dan data dictionary terverifikasi di Drive Juan. Alur manual dummy diuji di workbook awal dan baris uji sudah dibersihkan.
+- [x] **3. Google Cloud.** Drive API, Sheets API, akses baca service account, dan uji tulis dummy terverifikasi. Juan mengonfirmasi login Google OAuth lokal berhasil.
+- [x] **4. GitHub.** Repo private terverifikasi. `.gitignore` mengecualikan file rahasia dan `.env.example` berisi contoh konfigurasi tanpa secret.
+- [ ] **5. Next.js.** Scaffold Next.js tersedia dan login lokal berhasil. Proteksi API data dan operasi baca/tulis Sheets dari aplikasi menyusul.
+- [ ] **6. Vercel.** Sambungkan repo, atur environment dan redirect URI, lalu cek login, proteksi akses, dan tampilan mobile pada deployment uji.
+- [ ] **7. Data processing.** Uji batch berisi baris valid, duplikat, dan invalid. Impor dua kali dan cek hasil, laporan error, dan konsistensi `Lead ID`.
+- [ ] **8. OpenRouter.** Uji klasifikasi pada sampel aman, validasi output, lalu uji fallback saat limit atau respons tidak valid. Uji scoring rule-based termasuk faktor `unknown`.
+- [ ] **9. Dashboard & CRM.** Jalankan satu lead dummy dari intake sampai SPK/delivery, cek riwayat follow-up, opt-out, KPI, dan penggunaan dari HP.
+- [ ] **10. Scraping & automation.** Pilot satu sumber yang disetujui, lalu jadwalkan pemindaian/impor dan reminder setelah uji manual lolos. Verifikasi logging serta retry tanpa duplikasi.
+
+Estimasi lama tujuh hari adalah gambaran awal MVP. Jadwal aktual mengikuti kesiapan akses, kualitas data, dan uji tiap fase.
+
+## Biaya rencana
+
+| Komponen | Anggaran awal |
+| --- | --- |
+| Vercel | Pro tercantum **US$20/bulan**, sebelum pajak dan tambahan pemakaian. Vercel menetapkan Hobby untuk penggunaan personal nonkomersial, jadi Pro menjadi asumsi biaya saat dipakai untuk sales. Paket belum dibeli. [Vercel Pricing](https://vercel.com/pricing) |
+| OpenRouter | Mulai dengan model gratis dalam kuota. Update anggaran setelah volume dan kualitas tersedia. [OpenRouter Free Models](https://openrouter.ai/collections/free-models) |
+| Google Drive, Sheets, Apps Script | Manfaatkan akses dan kuota akun yang tersedia. |
+| Scraping | Hipotesis awal Rp0–100.000/bulan, tergantung runner dan volume. |
+| Digital ads | Opsional, hipotesis awal Rp300.000–600.000/bulan. |
+| ChatGPT Plus dan Codex | Gunakan akses yang sudah tersedia. |
+
+Rencana tambahan bulanan **US$20 untuk hosting + Rp0–700.000 untuk scraping dan ads**, sebelum pajak, transportasi, pulsa, serta penggunaan hosting/API yang melebihi alokasi. Angka rupiah berasal dari simulasi awal, sementara tarif Vercel dirujuk dari halaman pricing.
+
+## Riwayat keputusan
+
+| Tanggal | Keputusan atau pembaruan |
+| --- | --- |
+| 25 Nov 2026 | Fokus pembeli mobil pertama secara kredit dengan target kerja 4 SPK per bulan. |
+| 25 Nov 2026 | Gunakan satu workflow dari Google Drive, mengikuti konsep MasterMove. Sales OS menggunakan `Lead ID` sebagai pusat alur prospek. |
+| 25 Nov 2026 | Rencana AI memakai OpenRouter untuk klasifikasi dan ChatGPT Plus untuk riset manual. Lead scoring memakai aturan. |
+| 25 Nov 2026 | Juan menetapkan Vercel sebagai deployment utama. |
+| 25 Nov 2026 | Rencana dikonsolidasi. Ditambahkan kriteria lolos per fase, pengujian allowlist, dan fallback manual sebagai usulan implementasi. |
+| 25 Nov 2026 | Fase 1 dan 2 selesai. Folder privat, Master Database, data dictionary, dan uji manual dummy terverifikasi. |
+| 25 Nov 2026 | Struktur Drive, Master Database, dan data dictionary dibuat ulang dan diverifikasi di akun Juan. Tautan operasional diperbarui. |
+| 25 Nov 2026 | `.env.local` diisi. Autentikasi OpenRouter, Apify, dan service account Google lolos. Akses baca Drive dan Sheets serta izin Editor untuk Master Database terverifikasi. Uji tulis dummy dan login OAuth masih pending. |
+| 25 Nov 2026 | Uji tulis dummy lolos di spreadsheet terpisah. Next.js dan Auth.js berjalan lokal dengan redirect Google yang terverifikasi. Login akun Juan hingga sesi terbentuk masih pending. |
+| 25 Nov 2026 | Juan mengonfirmasi login Google OAuth lokal berhasil. Fase 3 selesai. |
+| 25 Nov 2026 | Repo GitHub private `jarondsss/sales-os` terverifikasi. Contoh env dan aturan Git untuk env lokal sudah disiapkan. |
+
+Sumber rencana dan keputusan. [Percakapan awal Sales OS](chatgpt-conversation://6b066b3c-bf58-83ec-b37c-d4691940a1ed)
