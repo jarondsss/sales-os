@@ -38,6 +38,13 @@ Gunakan bulan kalender `Asia/Jakarta`. Hitung SPK dari `spk_id` unik dengan tang
 - Pakai ID file yang sama untuk mengulang batch dengan hasil normalisasi yang sama. Isi berbeda dengan ID file yang sama ditolak. Pakai ID file baru untuk versi yang dikoreksi. ID record yang stabil akan dicocokkan lintas file. Untuk baris tanpa ID record, pencocokan otomatis berlaku pada file dan posisi baris yang sama.
 - Journal impor disimpan sebagai developer metadata di workbook. Pertahankan metadata dan `RAW_IMPORT` bersama agar replay bisa mengembalikan laporan asli.
 
+## Aturan uji intent dan scoring
+
+- `buying_intent` memakai `high`, `medium`, `low`, atau `unknown`. Pilihan manual didahulukan. Catatan dipetakan ke label sinyal, dan label tersebut yang dikirim ke OpenRouter untuk uji klasifikasi.
+- Bobot intent, budget, timeline, respons, produk, dan area masing-masing 30, 20, 20, 15, 10, dan 5. Bukti kuat mendapat bobot penuh, sebagian mendapat setengah bobot, dan faktor yang diketahui tidak cocok mendapat nol. Faktor `unknown` mendapat nol poin dan tidak dihitung ke cakupan.
+- Skor dibulatkan ke integer. Bila cakupan bukti di bawah 60%, band prioritas belum diberikan. Bila semua faktor `unknown`, skor juga belum diberikan.
+- Hasil form uji ditampilkan bersama sumber penilaian dan rincian poin. Penulisan `lead_score` dan `score_reason` per lead menyusul pada fase CRM.
+
 ## Skenario uji manual
 
 Gunakan satu batch dummy berisi lead inbound valid, pengulangan baris dengan ID sumber yang sama, dan baris tanpa ID sumber maupun identitas yang cukup. Hasil yang dicari adalah satu lead master, duplikat menunjuk ke lead yang sama, dan baris invalid tertahan. Catat interaksi, satu tugas, dan satu perpindahan tahap dengan `lead_id` tersebut. Simulasikan opt-out dan cek tugas terbuka ditutup. Bersihkan data uji dari file operasional setelah verifikasi.
