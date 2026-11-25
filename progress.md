@@ -1,6 +1,6 @@
 # Sales OS
 
-**v0.1.0 · Fase 5 selesai · 25 November 2026 (WIB)**
+**v0.1.0 · Fase 6 selesai · 25 November 2026 (WIB)**
 
 Sales OS adalah alat kerja pribadi Juan untuk mengelola prospek pembeli mobil pertama, terutama pembelian kredit. Target kerja awal **4 SPK per bulan** atau sekitar 1 per minggu. SPK (Surat Pemesanan Kendaraan), approval leasing, dan serah terima unit dicatat sebagai metrik terpisah.
 
@@ -17,7 +17,9 @@ Sales OS adalah alat kerja pribadi Juan untuk mengelola prospek pembeli mobil pe
 - [x] Login Google OAuth lokal melalui Auth.js berhasil. Juan mengonfirmasi berhasil masuk ke Sales OS di `http://localhost:3000`.
 - [x] Repo GitHub `jarondsss/sales-os` terverifikasi private. `.env.example` mendokumentasikan variabel konfigurasi dan `.gitignore` mengecualikan env lokal serta output kerja. [Repo Sales OS](https://github.com/jarondsss/sales-os)
 - [x] Halaman setelah login bisa membaca dan menyimpan target SPK bulanan melalui API. Uji aplikasi lokal membaca target 4 SPK dari Master Database. Uji simpan dan reload lolos di spreadsheet uji, lalu nilai awal dipulihkan.
-- [ ] Deployment Vercel dan callback OAuth produksi masih pending.
+- [x] Project `sales-os` di Vercel Hobby sudah terhubung ke branch `main` di GitHub. Build uji berstatus Ready. Halaman awal merespons HTTP 200 dan API target SPK merespons HTTP 401 tanpa sesi. [Deployment uji](https://sales-os-alpha-ten.vercel.app)
+- [x] Environment Vercel sudah diisi dengan konfigurasi spreadsheet uji dan secret sesi khusus Vercel. Redeploy berstatus Ready. Halaman awal, respons HTTP 401 tanpa sesi, dan redirect Auth.js ke Google terverifikasi.
+- [x] Callback Google untuk Vercel sudah ditambahkan. Login akun Juan berhasil dan form terverifikasi pada lebar 390 px. Target di spreadsheet uji disimpan dari 4 ke 5, terbaca setelah reload, lalu dipulihkan ke 4 dan dicek ulang.
 
 Gunakan folder dan spreadsheet milik Juan di atas untuk konfigurasi aplikasi.
 
@@ -147,10 +149,10 @@ Backlog setelah alur inti berjalan mencakup reminder, briefing harian, review mi
 | Kebutuhan | Status dan pekerjaan tersisa |
 | --- | --- |
 | Google Cloud | Project tersedia. Drive API dan Sheets API aktif dan sudah dites dengan service account. |
-| Google OAuth | Kredensial lokal terisi. Juan mengonfirmasi login berhasil melalui callback `http://localhost:3000/api/auth/callback/google`. Tambahkan dan uji callback produksi saat URL Vercel tersedia. |
+| Google OAuth | Login lokal dan Vercel terverifikasi. Callback Vercel terdaftar di Google dengan URI `https://sales-os-alpha-ten.vercel.app/api/auth/callback/google`. |
 | Akses server ke Drive/Sheets | Autentikasi dan akses baca terverifikasi. Folder memberi izin Viewer dan Master Database memberi izin Editor ke service account. Uji tulis, baca balik, dan pembersihan data dummy lolos di spreadsheet uji. |
 | Google Drive/Sheets | ID folder dan spreadsheet operasional sudah diisi di `.env.local` dan cocok dengan tautan pada bagian Status sekarang. |
-| GitHub dan Vercel | Repo GitHub private sudah tersedia. Tim/proyek Vercel, koneksi repo, pilihan paket, dan deployment URL masih pending. |
+| GitHub dan Vercel | Repo private `jarondsss/sales-os` terhubung ke project `sales-os` di Vercel Hobby. Deployment, login, dan alur baca-tulis diuji dengan spreadsheet dummy untuk uji pribadi. |
 | OpenRouter | API key lolos autentikasi. `openrouter/free` disiapkan untuk uji awal. Cek pengaturan privasi, kualitas klasifikasi, dan kuota saat integrasi. |
 | Apify | Token lolos autentikasi. Pilihan actor dan uji run menyusul jika Apify dipakai. |
 | Dealer dan leasing | Wilayah resmi, pricelist/promo aktif, skema leasing, kebijakan marketing, aturan penggunaan data prospek, pembagian leads, median SPK cabang, rasio approval, dan definisi KPI SPK/DO |
@@ -188,7 +190,7 @@ Simpan secret aplikasi di Vercel Environment Variables dan `.env.local` untuk pe
 - [x] **3. Google Cloud.** Drive API, Sheets API, akses baca service account, dan uji tulis dummy terverifikasi. Juan mengonfirmasi login Google OAuth lokal berhasil.
 - [x] **4. GitHub.** Repo private terverifikasi. `.gitignore` mengecualikan file rahasia dan `.env.example` berisi contoh konfigurasi tanpa secret.
 - [x] **5. Next.js.** Login lokal dan pengaturan target SPK tersedia. `GET` dan `PUT` di `/api/settings/spk-target` memerlukan sesi akun yang diizinkan. `PUT` menerima `monthlySpkTarget` sebagai bilangan bulat positif dan menyimpan nilai pada baris `monthly_spk_target` di `SETTINGS`. Build dan uji baca-tulis aplikasi lolos.
-- [ ] **6. Vercel.** Sambungkan repo, atur environment dan redirect URI, lalu cek login, proteksi akses, dan tampilan mobile pada deployment uji.
+- [x] **6. Vercel.** Koneksi repo, env spreadsheet uji, build, callback Google, login, proteksi API, dan baca-tulis dari tampilan mobile deployment terverifikasi.
 - [ ] **7. Data processing.** Uji batch berisi baris valid, duplikat, dan invalid. Impor dua kali dan cek hasil, laporan error, dan konsistensi `Lead ID`.
 - [ ] **8. OpenRouter.** Uji klasifikasi pada sampel aman, validasi output, lalu uji fallback saat limit atau respons tidak valid. Uji scoring rule-based termasuk faktor `unknown`.
 - [ ] **9. Dashboard & CRM.** Jalankan satu lead dummy dari intake sampai SPK/delivery, cek riwayat follow-up, opt-out, KPI, dan penggunaan dari HP.
@@ -200,7 +202,7 @@ Estimasi lama tujuh hari adalah gambaran awal MVP. Jadwal aktual mengikuti kesia
 
 | Komponen | Anggaran awal |
 | --- | --- |
-| Vercel | Pro tercantum **US$20/bulan**, sebelum pajak dan tambahan pemakaian. Vercel menetapkan Hobby untuk penggunaan personal nonkomersial, jadi Pro menjadi asumsi biaya saat dipakai untuk sales. Paket belum dibeli. [Vercel Pricing](https://vercel.com/pricing) |
+| Vercel | Juan memilih Hobby untuk uji pribadi dengan data dummy. Anggaran operasional tetap memakai asumsi Pro **US$20/bulan**, sebelum pajak dan tambahan pemakaian. [Vercel Pricing](https://vercel.com/pricing) |
 | OpenRouter | Mulai dengan model gratis dalam kuota. Update anggaran setelah volume dan kualitas tersedia. [OpenRouter Free Models](https://openrouter.ai/collections/free-models) |
 | Google Drive, Sheets, Apps Script | Manfaatkan akses dan kuota akun yang tersedia. |
 | Scraping | Hipotesis awal Rp0–100.000/bulan, tergantung runner dan volume. |
@@ -225,5 +227,8 @@ Rencana tambahan bulanan **US$20 untuk hosting + Rp0–700.000 untuk scraping da
 | 25 Nov 2026 | Juan mengonfirmasi login Google OAuth lokal berhasil. Fase 3 selesai. |
 | 25 Nov 2026 | Repo GitHub private `jarondsss/sales-os` terverifikasi. Contoh env dan aturan Git untuk env lokal sudah disiapkan. |
 | 25 Nov 2026 | Fase 5 selesai. API dan form target SPK terhubung ke Google Sheets. Akses tanpa sesi, akun di luar allowlist, request lintas origin, dan nilai negatif ditolak saat uji. |
+| 25 Nov 2026 | Juan memilih Vercel Hobby untuk uji pribadi dengan spreadsheet dummy. Project terhubung ke GitHub dan build berstatus Ready. Environment dan callback Google menyusul. |
+| 25 Nov 2026 | Environment uji dan Vercel Secrets disimpan dengan persetujuan Juan. Redeploy Ready. Auth.js mengirim callback Vercel yang tepat, dan Google mengembalikan `redirect_uri_mismatch`. |
+| 25 Nov 2026 | Juan menambahkan callback Vercel di Google. Login, form mobile, simpan, dan baca balik data uji berhasil. Nilai awal dipulihkan. Fase 6 selesai untuk deployment uji Hobby. |
 
 Sumber rencana dan keputusan. [Percakapan awal Sales OS](chatgpt-conversation://6b066b3c-bf58-83ec-b37c-d4691940a1ed)
