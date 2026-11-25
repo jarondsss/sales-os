@@ -143,7 +143,7 @@ Band awal **Hot 80–100**, **Warm 60–79**, **Potential 40–59**, dan **Cold 
 | Impor | Impor batch JSON inbound, lihat validasi per baris dan riwayat batch terakhir |
 | Pipeline | Buka kartu dari tahap saat ini dan pindahkan lewat kontrol di detail. Riwayat tahap tersimpan di `PIPELINE` |
 | Follow-up | Lihat tugas jatuh tempo, terjadwal, dan selesai. Catat komunikasi dan perubahan izin dari detail lead |
-| Pengaturan | Ubah target SPK dan lihat area penjualan dari `SETTINGS` |
+| Pengaturan | Ubah target SPK, area utama, dan area sekunder di `SETTINGS` |
 
 Alur CRM utama **New → Contacted → Responded → Qualified → Credit Simulation → Appointment / Test Drive → Negotiation → SPK → Leasing Survey → Credit Approval → Delivery → After Sales → Referral**. Pengajuan kredit yang ditolak masuk `Review`. Setelah SPK aktif dibatalkan, lead bisa dinilai ulang atau ditutup sebagai `Lost` dengan alasan. Perubahan tahap dan tanggal tersimpan di `PIPELINE`.
 
@@ -203,6 +203,8 @@ Simpan secret aplikasi di Vercel Environment Variables dan `.env.local` untuk pe
 - [x] **9. Dashboard & CRM.** Lead dummy berhasil diproses dari intake hingga SPK kredit, approval, dan delivery. Uji mobile 390 px mencakup pencatatan izin, riwayat kontak dan follow-up, opt-out, serta skor tersimpan. KPI bulan WIB, pembersihan data uji, dan build desktop lolos.
 - [ ] **10. Scraping & automation.** Pilot satu sumber yang disetujui, lalu jadwalkan pemindaian/impor dan reminder setelah uji manual lolos. Verifikasi logging serta retry tanpa duplikasi.
 
+Pengaturan area sudah tersedia untuk fase 10. Runner bisa memakai `getSalesAreas()` untuk membaca `primary_areas` dan `secondary_areas` sebagai daftar terstruktur. Daftar kosong berarti belum ada cakupan wilayah yang dikonfigurasi.
+
 Estimasi lama tujuh hari adalah gambaran awal MVP. Jadwal aktual mengikuti kesiapan akses, kualitas data, dan uji tiap fase.
 
 ## Biaya rencana
@@ -240,5 +242,6 @@ Rencana tambahan bulanan **US$20 untuk hosting + Rp0–700.000 untuk scraping da
 | 25 Nov 2026 | Fase 7 selesai. Impor JSON, hasil validasi per baris, dan deduplikasi terverifikasi melalui browser lokal dan Sheets API di spreadsheet dummy. |
 | 25 Nov 2026 | Fase 8 selesai. Klasifikasi OpenRouter memakai label sinyal, dengan fallback manual dan aturan scoring berbobot. Sampel dummy dan kondisi gagal teruji. |
 | 25 Nov 2026 | Fase 9 selesai. Dashboard dan CRM terhubung ke Sheets. Uji lead dummy sampai delivery, opt-out, skor per lead, dan KPI bulanan lulus. Data uji dipulihkan ke kondisi sebelum tes. |
+| 25 Nov 2026 | Area utama dan sekunder bisa diedit dari Pengaturan dan dibaca sebagai daftar untuk filter scraping. Uji HP, penyimpanan paralel, dan pemulihan data dummy lulus. |
 
 Sumber rencana dan keputusan. [Percakapan awal Sales OS](chatgpt-conversation://6b066b3c-bf58-83ec-b37c-d4691940a1ed)

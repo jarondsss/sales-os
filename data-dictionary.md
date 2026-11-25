@@ -19,6 +19,8 @@ Gunakan `snake_case` untuk header. ID disimpan sebagai teks dan tetap sama saat 
 | `ENGINE_LOGS` | Satu eksekusi proses | `run_id`, `batch_id`, waktu, status, hitungan baris diterima, lolos, duplikat, invalid, dan ringkasan error tanpa data pribadi. |
 | `SETTINGS` | Satu pengaturan | `setting_key` unik, `setting_value`, dan penjelasan. Simpan token dan secret di konfigurasi rahasia proyek. |
 
+`primary_areas` dan `secondary_areas` menyimpan nama wilayah yang dipisahkan koma di `setting_value`. Pengaturan Sales OS menerima satu area per baris, menghapus duplikat dalam daftar, dan menolak wilayah yang sama di kedua daftar. `getSalesAreas()` mengembalikan daftar `primary` dan `secondary` untuk filter scraping. Daftar kosong berarti belum ada cakupan wilayah.
+
 ## Aturan intake dan CRM
 
 1. Catat file asal dan nomor baris di staging. Gunakan pasangan `source_id` + `source_record_id` untuk menemukan record yang pernah diproses. Untuk sumber tanpa ID stabil, gunakan `source_file_id` + `row_number` saat mengulang file yang sama. Periksa duplikat lintas file secara manual melalui kontak sah yang sudah dinormalisasi. Pisahkan kontak bersama milik kantor/keluarga untuk review. Gabungkan hanya jika identitasnya jelas.

@@ -5,6 +5,7 @@ import { monthlyMetrics, stages, type CrmData, type Lead } from "../lib/crm-mode
 import CrmLead, { consentLabel } from "./crm-lead";
 import LeadImportForm from "./lead-import-form";
 import LeadIntentForm from "./lead-intent-form";
+import SalesAreaForm from "./sales-area-form";
 import SpkTargetForm from "./spk-target-form";
 
 const sections = [
@@ -213,7 +214,7 @@ export default function CrmWorkspace({ email, signOutControl }: { email: string;
           <p className="lead-id">{batch.id}</p>{batch.issues.length > 0 && <ul className="activity-list">{batch.issues.map((row) => <li key={row.row}>Baris {row.row} · {row.issue || row.status}</li>)}</ul>}
         </details>)}</section></div><div className="surface simulation"><details><summary>Uji intent tanpa lead</summary><LeadIntentForm /></details></div></>}
       {section === "settings" && <><h1>Pengaturan</h1><div className="report-grid"><section className="surface"><SpkTargetForm onSaved={() => { void refresh(); }} /></section>
-        <section className="surface"><h2>Area penjualan</h2>{data?.areas.length ? <ul>{data.areas.map((area) => <li key={area}>{area}</li>)}</ul> : <p className="muted">Belum ada area di SETTINGS.</p>}</section></div></>}
+        <div className="surface"><SalesAreaForm onSaved={() => { void refresh(); }} /></div></div></>}
     </main>
   </div>;
 }
