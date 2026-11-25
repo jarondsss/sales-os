@@ -1,6 +1,6 @@
 # Sales OS
 
-**v0.1.0 · Fase 6 selesai · 25 November 2026 (WIB)**
+**v0.1.0 · Fase 7 selesai · 25 November 2026 (WIB)**
 
 Sales OS adalah alat kerja pribadi Juan untuk mengelola prospek pembeli mobil pertama, terutama pembelian kredit. Target kerja awal **4 SPK per bulan** atau sekitar 1 per minggu. SPK (Surat Pemesanan Kendaraan), approval leasing, dan serah terima unit dicatat sebagai metrik terpisah.
 
@@ -20,6 +20,7 @@ Sales OS adalah alat kerja pribadi Juan untuk mengelola prospek pembeli mobil pe
 - [x] Project `sales-os` di Vercel Hobby sudah terhubung ke branch `main` di GitHub. Build uji berstatus Ready. Halaman awal merespons HTTP 200 dan API target SPK merespons HTTP 401 tanpa sesi. [Deployment uji](https://sales-os-alpha-ten.vercel.app)
 - [x] Environment Vercel sudah diisi dengan konfigurasi spreadsheet uji dan secret sesi khusus Vercel. Redeploy berstatus Ready. Halaman awal, respons HTTP 401 tanpa sesi, dan redirect Auth.js ke Google terverifikasi.
 - [x] Callback Google untuk Vercel sudah ditambahkan. Login akun Juan berhasil dan form terverifikasi pada lebar 390 px. Target di spreadsheet uji disimpan dari 4 ke 5, terbaca setelah reload, lalu dipulihkan ke 4 dan dicek ulang.
+- [x] Form impor `INBOUND` menerima batch JSON setelah login. Baris valid disimpan di `MASTER_LEADS`, hasil per baris di `RAW_IMPORT`, dan ringkasan di `ENGINE_LOGS`. Uji replay, deduplikasi lintas file, dan request paralel lolos di spreadsheet dummy.
 
 Gunakan folder dan spreadsheet milik Juan di atas untuk konfigurasi aplikasi.
 
@@ -113,6 +114,8 @@ Gunakan katalog resmi Astra Daihatsu sebagai referensi model, varian, dan spesif
 
 ## Ingest, klasifikasi, dan scoring
 
+Impor yang tersedia saat ini menerima file JSON untuk sumber `INBOUND`. Gunakan `source_file_id` yang stabil dan 1–100 baris dengan `lead_name`, serta `source_record_id` dan `area` jika tersedia. Form menyertakan contoh file dan laporan per baris. Unggah sumber mentah ke Drive secara manual bila diperlukan dan catat ID-nya di `source_file_id`. Dukungan CSV, XLSX, dan pemasukan file ke Drive oleh aplikasi masih di backlog.
+
 1. Mulai dengan inbound atau upload CSV, JSON, dan XLSX. Setelah impor stabil, tambahkan sumber satu per satu. Kandidatnya meliputi sinyal minat di forum/posting publik, direktori bisnis dan Maps untuk kemitraan UMKM, direktori perusahaan untuk employee benefit, serta marketplace untuk intel harga dan promo. Cek ketentuan dan tujuan penggunaan tiap sumber sebelum mengaktifkannya.
 2. Simpan batch mentah di Drive dan staging di `RAW_IMPORT`. Validasi format, normalisasi tanggal/area/kontak yang sah, dan cek duplikat melalui ID sumber atau kunci yang disepakati. Impor ulang batch yang sama harus menghasilkan satu record per lead. Simpan ringkasan hasil dan arahkan batch bermasalah ke `Failed` dengan alasan yang bisa diperbaiki.
 3. OpenRouter mengekstrak sinyal intent dari teks yang sudah disaring. Validasi respons sesuai skema. Field tanpa bukti bernilai `unknown`. Saat model gagal atau kena limit, lanjutkan dengan review manual dan simpan status pemrosesan agar bisa dicoba lagi.
@@ -191,7 +194,7 @@ Simpan secret aplikasi di Vercel Environment Variables dan `.env.local` untuk pe
 - [x] **4. GitHub.** Repo private terverifikasi. `.gitignore` mengecualikan file rahasia dan `.env.example` berisi contoh konfigurasi tanpa secret.
 - [x] **5. Next.js.** Login lokal dan pengaturan target SPK tersedia. `GET` dan `PUT` di `/api/settings/spk-target` memerlukan sesi akun yang diizinkan. `PUT` menerima `monthlySpkTarget` sebagai bilangan bulat positif dan menyimpan nilai pada baris `monthly_spk_target` di `SETTINGS`. Build dan uji baca-tulis aplikasi lolos.
 - [x] **6. Vercel.** Koneksi repo, env spreadsheet uji, build, callback Google, login, proteksi API, dan baca-tulis dari tampilan mobile deployment terverifikasi.
-- [ ] **7. Data processing.** Uji batch berisi baris valid, duplikat, dan invalid. Impor dua kali dan cek hasil, laporan error, dan konsistensi `Lead ID`.
+- [x] **7. Data processing.** Impor JSON `INBOUND` lolos dengan 1 baris valid, 1 duplikat ber-`Lead ID` sama, dan 1 invalid. Replay mengembalikan hasil yang sama. Uji penyimpanan, konflik isi file, dua impor paralel, dan pembersihan baris uji lulus.
 - [ ] **8. OpenRouter.** Uji klasifikasi pada sampel aman, validasi output, lalu uji fallback saat limit atau respons tidak valid. Uji scoring rule-based termasuk faktor `unknown`.
 - [ ] **9. Dashboard & CRM.** Jalankan satu lead dummy dari intake sampai SPK/delivery, cek riwayat follow-up, opt-out, KPI, dan penggunaan dari HP.
 - [ ] **10. Scraping & automation.** Pilot satu sumber yang disetujui, lalu jadwalkan pemindaian/impor dan reminder setelah uji manual lolos. Verifikasi logging serta retry tanpa duplikasi.
@@ -230,5 +233,6 @@ Rencana tambahan bulanan **US$20 untuk hosting + Rp0–700.000 untuk scraping da
 | 25 Nov 2026 | Juan memilih Vercel Hobby untuk uji pribadi dengan spreadsheet dummy. Project terhubung ke GitHub dan build berstatus Ready. Environment dan callback Google menyusul. |
 | 25 Nov 2026 | Environment uji dan Vercel Secrets disimpan dengan persetujuan Juan. Redeploy Ready. Auth.js mengirim callback Vercel yang tepat, dan Google mengembalikan `redirect_uri_mismatch`. |
 | 25 Nov 2026 | Juan menambahkan callback Vercel di Google. Login, form mobile, simpan, dan baca balik data uji berhasil. Nilai awal dipulihkan. Fase 6 selesai untuk deployment uji Hobby. |
+| 25 Nov 2026 | Fase 7 selesai. Impor JSON, hasil validasi per baris, dan deduplikasi terverifikasi melalui browser lokal dan Sheets API di spreadsheet dummy. |
 
 Sumber rencana dan keputusan. [Percakapan awal Sales OS](chatgpt-conversation://6b066b3c-bf58-83ec-b37c-d4691940a1ed)

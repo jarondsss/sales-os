@@ -1,5 +1,6 @@
 import { auth, isAllowedEmail, signIn, signOut } from "../auth";
 import SpkTargetForm from "./spk-target-form";
+import LeadImportForm from "./lead-import-form";
 
 export default async function Home() {
   const session = await auth();
@@ -11,6 +12,7 @@ export default async function Home() {
         <>
           <p>Login berhasil sebagai {session?.user?.email}.</p>
           <SpkTargetForm />
+          <LeadImportForm />
           <form action={async () => {
             "use server";
             await signOut({ redirectTo: "/" });

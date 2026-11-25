@@ -1,31 +1,10 @@
-import { JWT } from "google-auth-library";
+import { sheetsConnection } from "./google-sheets";
 
 const settingKey = "monthly_spk_target";
-let sheetsClient: JWT | undefined;
-
-function sheetsConnection() {
-  const spreadsheetId = process.env.GOOGLE_SHEETS_ID?.trim();
-  const email = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL?.trim();
-  const key = process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, "\n");
-
-  if (!spreadsheetId || !email || !key) {
-    throw new Error("Google Sheets credentials are incomplete");
-  }
-
-  sheetsClient ??= new JWT({
-    email,
-    key,
-    scopes: ["https://www.googleapis.com/auth/spreadsheets"],
-  });
-
-  return {
-    client: sheetsClient,
-    valuesUrl: `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/`,
-  };
-}
 
 async function readSetting() {
-  const { client, valuesUrl } = sheetsConnection();
+  const { client, spreadsheetUrl } = sheetsConnection();
+  const valuesUrl = `${spreadsheetUrl}/values/`;
   const { data } = await client.request<{ values?: unknown[][] }>({
     url: valuesUrl + encodeURIComponent("SETTINGS!A2:B"),
     params: { valueRenderOption: "UNFORMATTED_VALUE" },

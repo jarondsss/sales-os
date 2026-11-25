@@ -1,18 +1,7 @@
-import { auth, isAllowedEmail } from "../../../../auth";
+import { accessError, json, jsonWriteError } from "../../../../lib/api-access";
 import { getSpkTarget, isSpkTarget, updateSpkTarget } from "../../../../lib/spk-target";
 
 export const runtime = "nodejs";
-
-function json(body: object, status = 200) {
-  return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
-}
-
-async function accessError() {
-  const session = await auth();
-  if (!session?.user?.email) return json({ error: "Masuk dulu untuk melanjutkan." }, 401);
-  if (!isAllowedEmail(session.user.email)) return json({ error: "Akun ini tidak punya akses." }, 403);
-  return null;
-}
 
 export async function GET() {
   const denied = await accessError();
@@ -26,17 +15,8 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
-  const denied = await accessError();
+  const denied = (await accessError()) ?? jsonWriteError(request);
   if (denied) return denied;
-
-  if (request.headers.get("origin") !== new URL(request.url).origin) {
-    return json({ error: "Perubahan harus dikirim dari Sales OS." }, 403);
-  }
-
-  const contentType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
-  if (contentType !== "application/json") {
-    return json({ error: "Kirim target dalam format JSON." }, 415);
-  }
 
   const body = await request.json().catch(() => null);
   const target: unknown = body?.monthlySpkTarget;
