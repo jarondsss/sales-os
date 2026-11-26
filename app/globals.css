@@ -157,7 +157,13 @@ li, small, .lead-id, .notice, .crm-message { overflow-wrap: anywhere; }
 [data-slot="select-scroll"] { display: grid; place-items: center; min-height: 1.6rem; background: var(--surface); }
 .intent-form .crm-field { margin-block: .65rem; }
 .crm-form .button { justify-self: start; align-self: end; }
-.filter-grid { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+.filters { container: prospect-filters / inline-size; }
+.filter-grid > label { grid-template-columns: minmax(0, 1fr); }
+.filter-grid > label > input { width: 100%; min-width: 0; }
+
+@container prospect-filters (max-width: 290px) {
+  .filter-grid { grid-template-columns: minmax(0, 1fr); }
+}
 .simulation { margin-top: 1rem; }
 .prospects-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: 1rem; }
 .danger-trigger { margin-block: .65rem; color: #b42318; }
