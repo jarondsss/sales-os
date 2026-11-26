@@ -1,6 +1,7 @@
+import { isIPv4 } from "node:net";
 import { accessError, json, jsonWriteError } from "../../../lib/api-access";
 import { prospectDatabaseId, readBusinessProspects } from "../../../lib/business-prospect-db";
-import { outreachContext, outreachModels, outreachSystemPrompt, validateOutreachDraft } from "../../../lib/whatsapp-draft";
+import { outreachContext, outreachSystemPrompt, validateOutreachDraft } from "../../../lib/whatsapp-draft";
 
 export const runtime = "nodejs";
 
@@ -18,40 +19,39 @@ export async function POST(request: Request) {
   if (typeof id !== "string" || !/^MAP-[a-f0-9]{24}$/.test(id)) return json({ error: "Pilih prospek tersimpan." }, 400);
 
   const databaseId = prospectDatabaseId();
-  const key = process.env.OPENROUTER_API_KEY?.trim();
-  const model = process.env.OPENROUTER_MODEL?.trim() || "openrouter/free";
-  if (!databaseId || !key || (model !== "openrouter/free" && !model.endsWith(":free"))) {
-    return json({ error: "AI draft belum dikonfigurasi. Pesan masih bisa ditulis manual." }, 503);
+  const base = URL.parse(process.env.WHATSAPP_AI_BASE_URL?.trim() ?? "");
+  const key = process.env.WHATSAPP_AI_API_KEY?.trim();
+  const model = process.env.WHATSAPP_AI_MODEL?.trim();
+  const loopback = base && ["127.0.0.1", "localhost", "[::1]"].includes(base.hostname);
+  const privateLan = base && isIPv4(base.hostname) && /^(?:10\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.168\.)/.test(base.hostname);
+  const localHttp = base?.protocol === "http:" && (loopback || (privateLan && Boolean(key)));
+  if (!databaseId || !model || !base || base.username || base.password || base.search || base.hash
+    || (base.protocol !== "https:" && !localHttp)) {
+    return json({ error: "Koneksi AI WhatsApp belum dikonfigurasi. Pesan masih bisa ditulis manual." }, 503);
   }
+  if (process.env.VERCEL && (loopback || localHttp)) return json({ error: "Vercel perlu URL HTTPS 9Router yang bisa dijangkau server." }, 503);
+  base.pathname = `${base.pathname.replace(/\/+$/, "")}/chat/completions`;
 
   try {
     const { prospects } = await readBusinessProspects(databaseId);
     const prospect = prospects.find((row) => row.id === id);
     if (!prospect) return json({ error: "Prospek sudah tidak ada di database." }, 404);
     const context = outreachContext(prospect);
-    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    const response = await fetch(base, {
       method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(key ? { Authorization: `Bearer ${key}` } : {}) },
       cache: "no-store",
-      signal: AbortSignal.timeout(25_000),
+      redirect: "error",
+      signal: AbortSignal.timeout(35_000),
       body: JSON.stringify({
         model,
-        provider: { require_parameters: true, data_collection: "deny" },
         max_tokens: 3200,
+        stream: false,
         messages: [
           { role: "system", content: outreachSystemPrompt },
           { role: "user", content: JSON.stringify(context) },
         ],
-        response_format: { type: "json_schema", json_schema: { name: "whatsapp_draft", strict: true, schema: {
-          type: "object",
-          properties: {
-            draft: { type: "string" },
-            model: context.rekomendasi_awal
-              ? { type: "string", enum: [context.rekomendasi_awal.model] }
-              : { type: ["string", "null"], enum: [...outreachModels, null] },
-          },
-          required: ["draft", "model"], additionalProperties: false,
-        } } },
+        response_format: { type: "json_object" },
       }),
     });
     if (response.status === 429) return json({ error: "Kuota AI sedang penuh. Coba lagi atau tulis pesan manual." }, 429);

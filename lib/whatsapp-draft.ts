@@ -26,7 +26,7 @@ const vehicleRules = [
   },
 ] as const;
 
-export const outreachModels = vehicleRules.map(({ model }) => model);
+const outreachModels = vehicleRules.map(({ model }) => model);
 
 export function outreachContext(prospect: { name: string; category?: string; area?: string; term?: string }) {
   const context = {
@@ -50,7 +50,8 @@ Gunakan nama usaha jika wajar. Gunakan kata_kunci_scraper sebagai konteks indust
 Kalau rekomendasi_awal berisi model, gunakan model itu sebagai satu-satunya kendaraan yang ditawarkan. Kalau tidak ada, pilih satu model dari daftar berikut hanya jika kata kunci atau kategori menunjukkan kegunaan yang cukup jelas.
 ${vehicleRules.map(({ model, use }) => `- ${model} untuk ${use}`).join("\n")}
 Hubungkan mobil pertama dan satu-satunya dengan satu kegiatan yang masuk akal di industri penerima. Sampaikan sebagai opsi, tanpa menyimpulkan usaha tersebut sedang mencari kendaraan atau benar-benar menjalankan kegiatan itu. Kalau informasinya minim atau bertentangan dan rekomendasi_awal kosong, isi model dengan null dan ajukan satu pertanyaan tentang penggunaan kendaraannya tanpa menyebut model.
-Jangan mengarang harga, promo, stok, spesifikasi, kebutuhan, interaksi sebelumnya, testimoni, nomor kontak, URL, atau lampiran. Kembalikan model pilihan dan teks siap kirim di field draft.`;
+Jangan mengarang harga, promo, stok, spesifikasi, kebutuhan, interaksi sebelumnya, testimoni, nomor kontak, URL, atau lampiran.
+Kembalikan hanya objek JSON valid dengan field "model" (nama persis dari daftar atau null) dan "draft" (teks siap kirim). Jangan bungkus jawaban dalam blok kode.`;
 
 export function validateOutreachDraft(result: { draft?: unknown; model?: unknown } | null, expectedModel?: string) {
   const draft = typeof result?.draft === "string" ? result.draft.trim() : "";
