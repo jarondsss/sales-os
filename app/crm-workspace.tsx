@@ -98,6 +98,12 @@ export default function CrmWorkspace({ email, signOutControl }: { email: string;
   const [content, animate] = useAnimate<HTMLElement>();
   const reduceMotion = useReducedMotion();
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const menuLineTransition = {
+    duration: reduceMotion ? 0 : .28,
+    delay: !reduceMotion && mobileMenuOpen ? .12 : 0,
+    ease: "easeInOut" as const,
+  };
   const [whatsAppProspect, setWhatsAppProspect] = useState("");
   const [data, setData] = useState<CrmData | null>(null);
   const [error, setError] = useState("");
@@ -105,6 +111,7 @@ export default function CrmWorkspace({ email, signOutControl }: { email: string;
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const detailPanel = useRef<HTMLDivElement>(null);
+  const mobileMenuButton = useRef<HTMLButtonElement>(null);
   const loading = useRef<AbortController | null>(null);
   const pending = useRef(false);
   const retry = useRef<{ data: string; id: string } | null>(null);
@@ -134,6 +141,16 @@ export default function CrmWorkspace({ email, signOutControl }: { email: string;
   }, [section, reduceMotion, animate, content]);
 
   function openLead(id: string) { setMessage(""); setSelected(id); setSection("leads"); }
+  function closeMobileMenu() {
+    if (!mobileMenuOpen) return;
+    setMobileMenuOpen(false);
+    mobileMenuButton.current?.focus();
+  }
+
+  function selectSection(id: Section) {
+    setSection(id);
+    closeMobileMenu();
+  }
   const lead = data?.leads.find((item) => item.id === selected);
 
   async function mutate(action: string, fields: Record<string, unknown>) {
@@ -165,25 +182,40 @@ export default function CrmWorkspace({ email, signOutControl }: { email: string;
     }
   }
 
-  return <div className="workspace" data-sidebar={sidebarOpen ? "expanded" : "collapsed"}>
+  return <div className="workspace" data-sidebar={sidebarOpen ? "expanded" : "collapsed"} data-mobile-menu={mobileMenuOpen ? "open" : "closed"} onKeyDown={(event) => {
+    if (event.key === "Escape" && !event.defaultPrevented) closeMobileMenu();
+  }}>
+    <header className="workspace-header">
+      <div className="workspace-header-title">
+        <Button type="button" variant="outline" className="sidebar-toggle" aria-controls="workspace-sidebar" aria-expanded={sidebarOpen} aria-label={sidebarOpen ? "Ringkas navigasi" : "Perluas navigasi"} title={sidebarOpen ? "Ringkas navigasi" : "Perluas navigasi"} onClick={() => setSidebarOpen((open) => !open)}>
+          <motion.span className="sidebar-toggle-icon" initial={false} animate={{ rotate: sidebarOpen ? 0 : 180 }} transition={{ duration: reduceMotion ? 0 : .16, ease: "easeOut" }}><IconChevronLeft size={14} aria-hidden="true" /></motion.span>
+        </Button>
+        <Button ref={mobileMenuButton} type="button" variant="outline" className="mobile-menu-toggle" aria-controls="workspace-sidebar" aria-expanded={mobileMenuOpen} aria-label={mobileMenuOpen ? "Tutup navigasi" : "Buka navigasi"} onClick={() => setMobileMenuOpen((open) => !open)}>
+          <motion.span
+            className="mobile-menu-icon"
+            aria-hidden="true"
+            initial={false}
+            animate={{ rotate: mobileMenuOpen ? 180 : 0 }}
+            transition={{ duration: reduceMotion ? 0 : .48, ease: [.42, 0, .24, 1] }}
+          >
+            <motion.span initial={false} animate={{ y: mobileMenuOpen ? 5 : 0, rotate: mobileMenuOpen ? 45 : 0 }} transition={menuLineTransition} />
+            <motion.span initial={false} animate={{ scaleX: mobileMenuOpen ? 0 : 1, opacity: mobileMenuOpen ? 0 : 1 }} transition={menuLineTransition} />
+            <motion.span initial={false} animate={{ y: mobileMenuOpen ? -5 : 0, rotate: mobileMenuOpen ? -45 : 0 }} transition={menuLineTransition} />
+          </motion.span>
+        </Button>
+        <span>{sections.find(([id]) => id === section)?.[1]}</span>
+      </div>
+      {section !== "business" && <Button type="button" onClick={() => selectSection("business")}><IconSearch size={16} aria-hidden="true" /> Peluang bisnis</Button>}
+    </header>
     <aside className="sidebar" id="workspace-sidebar">
       <div className="brand"><IconInnerShadowTop size={23} aria-hidden="true" /><span>Sales OS</span></div>
-      <nav aria-label="Navigasi Sales OS">{sections.map(([id, label, Icon]) => <button type="button" key={id} aria-label={label} title={sidebarOpen ? undefined : label} aria-current={section === id ? "page" : undefined} onClick={() => setSection(id)}>
+      <nav aria-label="Navigasi Sales OS">{sections.map(([id, label, Icon]) => <button type="button" key={id} aria-label={label} title={sidebarOpen ? undefined : label} aria-current={section === id ? "page" : undefined} onClick={() => selectSection(id)}>
         {section === id && <motion.span aria-hidden="true" className="nav-indicator" layoutId={reduceMotion ? undefined : "sales-os-current-section"} transition={{ duration: .17, ease: "easeOut" }} />}
         <Icon size={18} aria-hidden="true" /><span className="nav-label">{label}</span>
       </button>)}</nav>
       <div className="account"><span className="account-avatar" aria-hidden="true">{email[0].toUpperCase()}</span><span className="account-email">{email}</span>{signOutControl}</div>
     </aside>
     <div className="workspace-main">
-      <header className="workspace-header">
-        <div className="workspace-header-title">
-          <Button type="button" variant="outline" className="sidebar-toggle" aria-controls="workspace-sidebar" aria-expanded={sidebarOpen} aria-label={sidebarOpen ? "Ringkas navigasi" : "Perluas navigasi"} title={sidebarOpen ? "Ringkas navigasi" : "Perluas navigasi"} onClick={() => setSidebarOpen((open) => !open)}>
-            <motion.span className="sidebar-toggle-icon" initial={false} animate={{ rotate: sidebarOpen ? 0 : 180 }} transition={{ duration: reduceMotion ? 0 : .16, ease: "easeOut" }}><IconChevronLeft size={14} aria-hidden="true" /></motion.span>
-          </Button>
-          <span>{sections.find(([id]) => id === section)?.[1]}</span>
-        </div>
-        {section !== "business" && <Button type="button" onClick={() => setSection("business")}><IconSearch size={16} aria-hidden="true" /> Peluang bisnis</Button>}
-      </header>
     <main className="workspace-content" ref={content}>
       {error && <div className="notice" role="alert">{error} <button type="button" className="text-button" onClick={() => { void refresh(); }}>Muat ulang</button></div>}
       {!data && !error && <p role="status">Memuat CRM…</p>}
