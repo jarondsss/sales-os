@@ -120,9 +120,11 @@ Impor yang tersedia saat ini menerima file JSON untuk sumber `INBOUND`. Gunakan 
 
 ### Pilot prospek usaha lokal
 
-Runner `gosom/google-maps-scraper` berjalan di Windows dengan Node.js 24.2+ dan `.env.local` Sales OS. Command membaca area dari `SETTINGS`, menjalankan satu pencarian, lalu menampilkan hingga 10 kandidat unik yang alamatnya cocok dan mencantumkan nomor HP Indonesia di listing. Nomor tampil dalam format `+62` bersama link Google Maps untuk review manual. File mentah sementara dibersihkan dan hasil tidak ditulis ke Sheets.
+Runner `gosom/google-maps-scraper` berjalan di Windows dengan Node.js 24.2+ dan `.env.local` Sales OS. Command membaca area dari `SETTINGS`, menjalankan satu pencarian, lalu menampilkan hingga 10 kandidat unik yang alamatnya cocok dan mencantumkan nomor HP Indonesia di listing. Nomor tampil dalam format `+62` bersama link Google Maps. File mentah sementara dibersihkan.
 
 Untuk pakai dashboard, jalankan `npm run dev`, buka `http://127.0.0.1:3000`, masuk, lalu pilih **Cari bisnis**. Isi kata kunci dan pilih area dari Pengaturan. Dashboard lokal dan command terminal memakai runner yang sama. Pencarian tersedia di komputer tempat executable dipasang.
+
+Setelah review, klik **Simpan hasil ke database** untuk menyimpan kandidat yang tampil ke tab `PROSPEK_BISNIS`. Sheet ini ada di `02-Scraping` dan dikonfigurasi lewat `GOOGLE_PROSPECTS_SHEETS_ID`. Berikan akses Editor ke service account Sales OS. Penyimpanan ulang menghitung prospek yang sudah ada tanpa menambah baris untuk bisnis yang sama. [Sales OS - Prospek Bisnis](https://docs.google.com/spreadsheets/d/1MFhP0lUkkPrPpwD4sZhHE7D8_OptdBLQKlckTKANMJA/edit)
 
 ```powershell
 npm run scrape:business -- "grosir frozen food" "Ciputat"

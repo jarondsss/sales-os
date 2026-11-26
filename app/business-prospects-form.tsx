@@ -16,7 +16,11 @@ export default function BusinessProspectsForm({ active }: { active: boolean }) {
   const pending = useRef(false);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState("");
-  const [result, setResult] = useState<BusinessProspects | null>(null);
+  const [result, setResult] = useState<(BusinessProspects & { signature: string | null }) | null>(null);
+  const savingRequest = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [saved, setSaved] = useState<{ saved: number; duplicate: number; url: string } | null>(null);
 
   useEffect(() => {
     if (!active) return;
@@ -45,11 +49,13 @@ export default function BusinessProspectsForm({ active }: { active: boolean }) {
 
   async function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending.current || loading || loadError || !term.trim() || !area) return;
+    if (pending.current || savingRequest.current || loading || loadError || !term.trim() || !area) return;
     pending.current = true;
     setSearching(true);
     setSearchError("");
     setResult(null);
+    setSaved(null);
+    setSaveError("");
     try {
       const response = await fetch(endpoint, {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -66,6 +72,28 @@ export default function BusinessProspectsForm({ active }: { active: boolean }) {
     }
   }
 
+  async function save() {
+    if (!result?.signature || saved || savingRequest.current || pending.current) return;
+    savingRequest.current = true;
+    setSaving(true);
+    setSaveError("");
+    try {
+      const { signature, ...preview } = result;
+      const response = await fetch(endpoint, {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ result: preview, signature }),
+      });
+      const data = await response.json();
+      if (!response.ok) { setSaveError(data.error ?? "Hasil belum bisa disimpan."); return; }
+      setSaved(data);
+    } catch {
+      setSaveError("Penyimpanan belum terkonfirmasi. Coba simpan ulang hasil yang sama.");
+    } finally {
+      savingRequest.current = false;
+      setSaving(false);
+    }
+  }
+
   return <>
     <div className="section-heading"><div><h1>Cari bisnis</h1><p className="muted">Hasil hanya memuat bisnis yang mencantumkan nomor HP di listing.</p></div></div>
     <div className="report-grid">
@@ -79,7 +107,7 @@ export default function BusinessProspectsForm({ active }: { active: boolean }) {
             {areas.primary.length > 0 && <optgroup label="Area utama">{areas.primary.map((name) => <option key={name}>{name}</option>)}</optgroup>}
             {areas.secondary.length > 0 && <optgroup label="Area sekunder">{areas.secondary.map((name) => <option key={name}>{name}</option>)}</optgroup>}
           </select></label>
-          <button className="button" type="submit" disabled={searching || !area || !term.trim()}>{searching ? "Sedang mencari…" : "Cari bisnis"}</button>
+          <button className="button" type="submit" disabled={searching || saving || !area || !term.trim()}>{searching ? "Sedang mencari…" : "Cari bisnis"}</button>
         </form> : <p>Tambahkan area penjualan di Pengaturan untuk mulai mencari.</p>)}
       </section>
       <section className="surface" aria-labelledby="business-results">
@@ -95,6 +123,11 @@ export default function BusinessProspectsForm({ active }: { active: boolean }) {
             <small><a href={candidate.maps_url} target="_blank" rel="noopener noreferrer" aria-label={`Buka ${candidate.business} di Google Maps`}>Buka di Google Maps</a></small>
             {candidate.website && <small><a href={candidate.website} target="_blank" rel="noopener noreferrer">{new URL(candidate.website).hostname}</a></small>}
           </li>)}</ul>
+          <div className="detail-section">
+            {result.signature ? <button className="button" type="button" disabled={saving || !!saved} onClick={() => { void save(); }}>{saving ? "Menyimpan…" : `Simpan ${result.candidates.length} hasil ke database`}</button> : <p className="muted">Database prospek belum dikonfigurasi.</p>}
+            {saveError && <p className="notice" role="alert">{saveError}</p>}
+            {saved && <p role="status">{saved.saved} disimpan · {saved.duplicate} sudah ada. <a href={saved.url} target="_blank" rel="noopener noreferrer">Buka database</a></p>}
+          </div>
         </>)}
       </section>
     </div>

@@ -1,5 +1,6 @@
 import { accessError, json, jsonWriteError } from "../../../lib/api-access";
 import { BusinessSearchError, runnerInstalled, searchBusinesses } from "../../../lib/business-prospects";
+import { prospectDatabaseId, saveBusinessProspects, signBusinessProspects, verifiedBusinessProspects } from "../../../lib/business-prospect-db";
 import { getSalesAreas } from "../../../lib/sales-areas";
 
 export const runtime = "nodejs";
@@ -22,13 +23,17 @@ export async function GET(request: Request) {
   catch { return json({ error: "Area penjualan belum bisa dimuat. Coba lagi." }, 502); }
 }
 
-export async function POST(request: Request) {
+async function writeError(request: Request) {
   const denied = (await accessError()) ?? runnerError(request);
   if (denied) return denied;
   // Next normalizes its internal URL to localhost, including when the browser uses 127.0.0.1.
   const origin = `${new URL(request.url).protocol}//${request.headers.get("host")?.toLowerCase()}`;
-  const invalidRequest = jsonWriteError(request, origin);
-  if (invalidRequest) return invalidRequest;
+  return jsonWriteError(request, origin);
+}
+
+export async function POST(request: Request) {
+  const denied = await writeError(request);
+  if (denied) return denied;
   if (Number(request.headers.get("content-length")) > 2048) return json({ error: "Data pencarian terlalu besar." }, 413);
   const text = await request.text().catch(() => "");
   if (Buffer.byteLength(text) > 2048) return json({ error: "Data pencarian terlalu besar." }, 413);
@@ -38,11 +43,35 @@ export async function POST(request: Request) {
 
   if (running) return json({ error: "Runner sedang mencari. Tunggu pencarian itu selesai." }, 409);
   running = true;
-  try { return json(await searchBusinesses(body?.term, body?.area)); }
+  try {
+    const result = await searchBusinesses(body?.term, body?.area);
+    return json({ ...result, signature: prospectDatabaseId() && result.candidates.length ? signBusinessProspects(result) : null });
+  }
   catch (error) {
     if (error instanceof BusinessSearchError) return json({ error: error.message }, 400);
     return json({ error: "Pencarian gagal. Cek koneksi dan setup browser runner, lalu coba lagi." }, 502);
   } finally {
     running = false;
+  }
+}
+
+export async function PUT(request: Request) {
+  const denied = await writeError(request);
+  if (denied) return denied;
+  const databaseId = prospectDatabaseId();
+  if (!databaseId) return json({ error: "Database prospek belum dikonfigurasi." }, 503);
+  if (Number(request.headers.get("content-length")) > 65_536) return json({ error: "Data prospek terlalu besar." }, 413);
+  const text = await request.text().catch(() => "");
+  if (Buffer.byteLength(text) > 65_536) return json({ error: "Data prospek terlalu besar." }, 413);
+  let body: unknown;
+  try { body = JSON.parse(text); }
+  catch { return json({ error: "Data prospek belum valid." }, 400); }
+
+  try {
+    const result = verifiedBusinessProspects(body);
+    if (!result) return json({ error: "Hasil belum bisa diverifikasi. Jalankan pencarian lagi." }, 400);
+    return json(await saveBusinessProspects(result, databaseId));
+  } catch {
+    return json({ error: "Penyimpanan belum terkonfirmasi. Coba simpan ulang hasil yang sama." }, 502);
   }
 }

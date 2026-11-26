@@ -2,8 +2,8 @@ import { JWT } from "google-auth-library";
 
 let sheetsClient: JWT | undefined;
 
-export function sheetsConnection() {
-  const spreadsheetId = process.env.GOOGLE_SHEETS_ID?.trim();
+export function sheetsConnection(id = process.env.GOOGLE_SHEETS_ID) {
+  const spreadsheetId = id?.trim();
   const email = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL?.trim();
   const key = process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, "\n");
 
