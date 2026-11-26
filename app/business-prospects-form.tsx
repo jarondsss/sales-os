@@ -1,0 +1,102 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import type { BusinessProspects } from "../lib/business-prospects";
+import type { SalesAreas } from "../lib/sales-areas";
+
+const endpoint = "/api/business-prospects";
+
+export default function BusinessProspectsForm({ active }: { active: boolean }) {
+  const [areas, setAreas] = useState<SalesAreas | null>(null);
+  const [area, setArea] = useState("");
+  const [term, setTerm] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [reload, setReload] = useState(0);
+  const pending = useRef(false);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState("");
+  const [result, setResult] = useState<BusinessProspects | null>(null);
+
+  useEffect(() => {
+    if (!active) return;
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadError("");
+    async function load() {
+      try {
+        const response = await fetch(endpoint, { signal: controller.signal });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error);
+        if (controller.signal.aborted) return;
+        const nextAreas: SalesAreas = data;
+        const available = [...nextAreas.primary, ...nextAreas.secondary];
+        setAreas(nextAreas);
+        setArea((current) => available.includes(current) ? current : "");
+      } catch (error) {
+        if (!controller.signal.aborted) setLoadError(error instanceof Error && error.message !== "Failed to fetch" ? error.message : "Runner belum bisa dimuat.");
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [active, reload]);
+
+  async function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending.current || loading || loadError || !term.trim() || !area) return;
+    pending.current = true;
+    setSearching(true);
+    setSearchError("");
+    setResult(null);
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ term, area }),
+      });
+      const data = await response.json();
+      if (!response.ok) { setSearchError(data.error ?? "Pencarian gagal. Coba lagi."); return; }
+      setResult(data);
+    } catch {
+      setSearchError("Pencarian belum selesai. Cek koneksi ke Sales OS lokal, lalu coba lagi.");
+    } finally {
+      pending.current = false;
+      setSearching(false);
+    }
+  }
+
+  return <>
+    <div className="section-heading"><div><h1>Cari bisnis</h1><p className="muted">Hasil hanya memuat bisnis yang mencantumkan nomor HP di listing.</p></div></div>
+    <div className="report-grid">
+      <section className="surface" aria-label="Pencarian bisnis">
+        {loading && <p role="status">Memuat area penjualan…</p>}
+        {loadError && <p className="notice" role="alert">{loadError} <button type="button" className="text-button" onClick={() => setReload((value) => value + 1)}>Coba lagi</button></p>}
+        {!loading && !loadError && areas && (areas.primary.length || areas.secondary.length ? <form className="crm-form" onSubmit={search}>
+          <label className="crm-field">Kata kunci<input type="search" value={term} required maxLength={100} placeholder="Contoh: grosir frozen food" disabled={searching} onChange={(event) => setTerm(event.target.value)} /></label>
+          <label className="crm-field">Area penjualan<select required value={area} disabled={searching} onChange={(event) => setArea(event.target.value)}>
+            <option value="">Pilih area</option>
+            {areas.primary.length > 0 && <optgroup label="Area utama">{areas.primary.map((name) => <option key={name}>{name}</option>)}</optgroup>}
+            {areas.secondary.length > 0 && <optgroup label="Area sekunder">{areas.secondary.map((name) => <option key={name}>{name}</option>)}</optgroup>}
+          </select></label>
+          <button className="button" type="submit" disabled={searching || !area || !term.trim()}>{searching ? "Sedang mencari…" : "Cari bisnis"}</button>
+        </form> : <p>Tambahkan area penjualan di Pengaturan untuk mulai mencari.</p>)}
+      </section>
+      <section className="surface" aria-labelledby="business-results">
+        <h2 id="business-results">Hasil pencarian</h2>
+        {searchError && <p className="notice" role="alert">{searchError}</p>}
+        <p className="muted" role="status">{searching ? "Runner lokal sedang mencari. Proses ini bisa memakan waktu beberapa menit." : result ? `${result.places_read} listing dibaca · ${result.area_matches} kandidat dengan nomor HP di ${result.area}.` : searchError ? "" : "Hasil muncul setelah pencarian selesai."}</p>
+        {result && (result.candidates.length === 0 ? <p>Belum ada bisnis dengan nomor HP yang cocok. Coba kata kunci atau area lain.</p> : <>
+          {result.area_matches > result.candidates.length && <p className="muted">Menampilkan {result.candidates.length} kandidat pertama.</p>}
+          <ul className="activity-list">{result.candidates.map((candidate, index) => <li key={index}>
+            <strong>{candidate.business}</strong>
+            <small>{[candidate.category, candidate.area].filter(Boolean).join(" · ")}</small>
+            <small>HP di listing <a href={`tel:${candidate.phone}`}>{candidate.phone}</a></small>
+            <small><a href={candidate.maps_url} target="_blank" rel="noopener noreferrer" aria-label={`Buka ${candidate.business} di Google Maps`}>Buka di Google Maps</a></small>
+            {candidate.website && <small><a href={candidate.website} target="_blank" rel="noopener noreferrer">{new URL(candidate.website).hostname}</a></small>}
+          </li>)}</ul>
+        </>)}
+      </section>
+    </div>
+  </>;
+}

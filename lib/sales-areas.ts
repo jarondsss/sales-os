@@ -1,4 +1,4 @@
-import { sheetsConnection } from "./google-sheets";
+import { sheetsConnection } from "./google-sheets.ts";
 
 export type SalesAreas = { primary: string[]; secondary: string[] };
 const fields = ["primary", "secondary"] as const;

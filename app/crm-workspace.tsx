@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { monthlyMetrics, stages, type CrmData, type Lead } from "../lib/crm-model";
+import BusinessProspectsForm from "./business-prospects-form";
 import CrmLead, { consentLabel } from "./crm-lead";
 import LeadImportForm from "./lead-import-form";
 import LeadIntentForm from "./lead-intent-form";
@@ -10,7 +11,7 @@ import SpkTargetForm from "./spk-target-form";
 
 const sections = [
   ["overview", "Ringkasan"], ["leads", "Prospek"], ["pipeline", "Pipeline"],
-  ["tasks", "Follow-up"], ["imports", "Impor"], ["settings", "Pengaturan"],
+  ["tasks", "Follow-up"], ["business", "Cari bisnis"], ["imports", "Impor"], ["settings", "Pengaturan"],
 ] as const;
 type Section = (typeof sections)[number][0];
 type OpenLead = (id: string) => void;
@@ -208,6 +209,7 @@ export default function CrmWorkspace({ email, signOutControl }: { email: string;
       {data && section === "leads" && <Prospects data={data} selected={selected} openLead={openLead} detail={lead ? <div ref={detailPanel} tabIndex={-1}><CrmLead key={lead.id} {...{ lead, data, busy, mutate, message }} /></div> : null} />}
       {data && section === "pipeline" && <Pipeline data={data} openLead={openLead} />}
       {data && section === "tasks" && <DailyAction data={data} openLead={openLead} />}
+      <div hidden={section !== "business"}><BusinessProspectsForm active={section === "business"} /></div>
       {section === "imports" && <><h1>Data Center</h1><div className="report-grid"><section className="surface"><LeadImportForm onImported={() => { void refresh(); }} /></section>
         <section className="surface"><h2>Impor terakhir</h2>{!data?.imports.length ? <p className="muted">Belum ada batch inbound yang tercatat.</p> : data.imports.map((batch) => <details key={batch.id}>
           <summary>{batch.date} · {batch.accepted} diterima · {batch.duplicate} duplikat · {batch.invalid} invalid</summary>

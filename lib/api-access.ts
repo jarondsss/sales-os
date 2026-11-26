@@ -11,8 +11,8 @@ export async function accessError() {
   return null;
 }
 
-export function jsonWriteError(request: Request) {
-  if (request.headers.get("origin") !== new URL(request.url).origin) {
+export function jsonWriteError(request: Request, origin = new URL(request.url).origin) {
+  if (request.headers.get("origin") !== origin) {
     return json({ error: "Perubahan harus dikirim dari Sales OS." }, 403);
   }
   const contentType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();

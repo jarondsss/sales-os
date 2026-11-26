@@ -118,6 +118,29 @@ Gunakan katalog resmi Astra Daihatsu sebagai referensi model, varian, dan spesif
 
 Impor yang tersedia saat ini menerima file JSON untuk sumber `INBOUND`. Gunakan `source_file_id` yang stabil dan 1–100 baris dengan `lead_name`, serta `source_record_id` dan `area` jika tersedia. Form menyertakan contoh file dan laporan per baris. Unggah sumber mentah ke Drive secara manual bila diperlukan dan catat ID-nya di `source_file_id`. Dukungan CSV, XLSX, dan pemasukan file ke Drive oleh aplikasi masih di backlog.
 
+### Pilot prospek usaha lokal
+
+Runner `gosom/google-maps-scraper` berjalan di Windows dengan Node.js 24.2+ dan `.env.local` Sales OS. Command membaca area dari `SETTINGS`, menjalankan satu pencarian, lalu menampilkan hingga 10 kandidat unik yang alamatnya cocok dan mencantumkan nomor HP Indonesia di listing. Nomor tampil dalam format `+62` bersama link Google Maps untuk review manual. File mentah sementara dibersihkan dan hasil tidak ditulis ke Sheets.
+
+Untuk pakai dashboard, jalankan `npm run dev`, buka `http://127.0.0.1:3000`, masuk, lalu pilih **Cari bisnis**. Isi kata kunci dan pilih area dari Pengaturan. Dashboard lokal dan command terminal memakai runner yang sama. Pencarian tersedia di komputer tempat executable dipasang.
+
+```powershell
+npm run scrape:business -- "grosir frozen food" "Ciputat"
+```
+
+Di mesin baru, unduh aset `google_maps_scraper-1.21.0-windows-amd64.exe` dari [rilis gosom v1.21.0](https://github.com/gosom/google-maps-scraper/releases/tag/v1.21.0). Cocokkan SHA-256 dengan checksum rilis, lalu simpan sebagai `outputs/maps-scraper/google-maps-scraper.exe`. Pasang browser dari root project dengan PowerShell.
+
+```powershell
+$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $PWD 'outputs/maps-scraper/browsers'
+$env:PLAYWRIGHT_INSTALL_ONLY = '1'
+try { & .\outputs\maps-scraper\google-maps-scraper.exe }
+finally { Remove-Item Env:PLAYWRIGHT_INSTALL_ONLY }
+```
+
+Uji live `grosir frozen food` di Ciputat membaca 16 listing dan menampilkan 9 bisnis dengan nomor HP. Hasil tetap tampil saat berpindah menu dan kembali. Minat beli kendaraan, pemilik nomor, dan kepemilikan situs perlu diverifikasi secara terpisah.
+
+### Alur impor dan klasifikasi
+
 1. Mulai dengan inbound atau upload CSV, JSON, dan XLSX. Setelah impor stabil, tambahkan sumber satu per satu. Kandidatnya meliputi sinyal minat di forum/posting publik, direktori bisnis dan Maps untuk kemitraan UMKM, direktori perusahaan untuk employee benefit, serta marketplace untuk intel harga dan promo. Cek ketentuan dan tujuan penggunaan tiap sumber sebelum mengaktifkannya.
 2. Simpan batch mentah di Drive dan staging di `RAW_IMPORT`. Validasi format, normalisasi tanggal/area/kontak yang sah, dan cek duplikat melalui ID sumber atau kunci yang disepakati. Impor ulang batch yang sama harus menghasilkan satu record per lead. Simpan ringkasan hasil dan arahkan batch bermasalah ke `Failed` dengan alasan yang bisa diperbaiki.
 3. Sales OS memetakan catatan ke label sinyal yang telah ditentukan. OpenRouter menerima label tersebut dan mengembalikan tingkat intent. Aplikasi memvalidasi respons. Saat model gagal, kena limit, atau bukti ambigu, intent bernilai `unknown` sampai dipilih manual.
@@ -161,7 +184,7 @@ Backlog setelah alur inti berjalan mencakup reminder, briefing harian, review mi
 | Google Drive/Sheets | ID folder dan spreadsheet operasional sudah diisi di `.env.local` dan cocok dengan tautan pada bagian Status sekarang. |
 | GitHub dan Vercel | Repo private `jarondsss/sales-os` terhubung ke project `sales-os` di Vercel Hobby. Deployment, login, dan alur baca-tulis diuji dengan spreadsheet dummy untuk uji pribadi. |
 | OpenRouter | API key tersedia di lokal dan sebagai Secret di deployment uji. `openrouter/free` teruji pada sampel dummy. Validasi kualitas klasifikasi dan kuota dengan skenario operasional menyusul. |
-| Apify | Token lolos autentikasi. Pilihan actor dan uji run menyusul jika Apify dipakai. |
+| Apify | Token dan alur baca dataset terverifikasi dalam satu smoke test Website Content Crawler pada situs latihan. Actor dan sumber untuk pilot lead masih perlu ditetapkan. [Run uji](https://console.apify.com/view/runs/MFXQYGfyoiAzuTDbb) |
 | Dealer dan leasing | Wilayah resmi, pricelist/promo aktif, skema leasing, kebijakan marketing, aturan penggunaan data prospek, pembagian leads, median SPK cabang, rasio approval, dan definisi KPI SPK/DO |
 
 Konfigurasi rencana, dengan nilai kosong untuk kredensial dan ID. Nama akhir mengikuti konfigurasi aplikasi saat scaffold dibuat.
