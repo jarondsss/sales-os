@@ -1,6 +1,6 @@
 "use client";
 
-import { IconChevronDown, IconExternalLink, IconFolder, IconPencil } from "@tabler/icons-react";
+import { IconChevronDown, IconExternalLink, IconFolder, IconInnerShadowTop, IconPencil } from "@tabler/icons-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { SavedBusinessProspects } from "../lib/business-prospect-db";
 
@@ -92,7 +92,7 @@ export default function WhatsAppOutreach({ initialId, openBusiness }: { initialI
   async function generateDraft() {
     if (!selected || generating) return;
     setGenerating(true);
-    setDraftStatus("AI lagi menyiapkan draf…");
+    setDraftStatus("AI sedang menyusun draf…");
     try {
       const response = await fetch("/api/whatsapp-draft", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: selected.id }),
@@ -201,7 +201,10 @@ export default function WhatsAppOutreach({ initialId, openBusiness }: { initialI
           </div>
           <textarea id="wa-message" rows={7} maxLength={2000} placeholder="Tulis pesan outreach…" value={message} readOnly={generating} onChange={(event) => setMessage(event.target.value)} />
           {!selected && !!prospects?.length && <p className="muted wa-hint" id="wa-pick-first">Pilih penerima untuk membuat draf AI.</p>}
-          {draftStatus && <p className="wa-hint" role="status">{draftStatus}</p>}
+          {draftStatus && <p className={`wa-hint${generating ? " wa-generating" : ""}`} role="status">
+            {generating && <IconInnerShadowTop size={24} aria-hidden="true" />}
+            {draftStatus}
+          </p>}
         </div>
         <label className="crm-field">
           Link flyer (opsional)

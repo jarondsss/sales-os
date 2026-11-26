@@ -5,6 +5,7 @@ import { IconBrandWhatsapp, IconCalendarEvent, IconChevronLeft, IconDashboard, I
 import { motion, useAnimate, useReducedMotion } from "motion/react";
 import { stages, type CrmData, type Lead } from "../lib/crm-model";
 import BusinessProspectsForm from "./business-prospects-form";
+import { LoadingOverlay } from "./loading";
 import CrmLead, { consentLabel } from "./crm-lead";
 import LeadImportForm from "./lead-import-form";
 import LeadIntentForm from "./lead-intent-form";
@@ -182,7 +183,7 @@ export default function CrmWorkspace({ email, signOutControl }: { email: string;
     }
   }
 
-  return <div className="workspace" data-sidebar={sidebarOpen ? "expanded" : "collapsed"} data-mobile-menu={mobileMenuOpen ? "open" : "closed"} onKeyDown={(event) => {
+  return <><div className="workspace" inert={!data && !error} aria-busy={!data && !error} data-sidebar={sidebarOpen ? "expanded" : "collapsed"} data-mobile-menu={mobileMenuOpen ? "open" : "closed"} onKeyDown={(event) => {
     if (event.key === "Escape" && !event.defaultPrevented) closeMobileMenu();
   }}>
     <header className="workspace-header">
@@ -234,5 +235,5 @@ export default function CrmWorkspace({ email, signOutControl }: { email: string;
         <div className="surface"><SalesAreaForm onSaved={() => { void refresh(); }} /></div></div></>}
     </main>
     </div>
-  </div>;
+  </div>{!data && !error && <LoadingOverlay />}</>;
 }
