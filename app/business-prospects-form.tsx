@@ -1,5 +1,6 @@
 "use client";
 
+import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { BusinessProspects } from "../lib/business-prospects";
 import type { SalesAreas } from "../lib/sales-areas";
@@ -7,6 +8,7 @@ import SavedBusinessProspectsList from "./saved-business-prospects";
 import { SelectField, SelectGroup, SelectOption } from "./ui/select-field";
 
 const endpoint = "/api/business-prospects";
+const pageSize = 5;
 
 export default function BusinessProspectsForm({ active, onDraft }: { active: boolean; onDraft: (id: string) => void }) {
   const [areas, setAreas] = useState<SalesAreas | null>(null);
@@ -19,6 +21,7 @@ export default function BusinessProspectsForm({ active, onDraft }: { active: boo
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState("");
   const [result, setResult] = useState<(BusinessProspects & { signature: string | null }) | null>(null);
+  const [page, setPage] = useState(1);
   const savingRequest = useRef(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -57,6 +60,7 @@ export default function BusinessProspectsForm({ active, onDraft }: { active: boo
     setSearching(true);
     setSearchError("");
     setResult(null);
+    setPage(1);
     setSaved(null);
     setSaveError("");
     try {
@@ -98,13 +102,16 @@ export default function BusinessProspectsForm({ active, onDraft }: { active: boo
     }
   }
 
+  const pages = Math.ceil((result?.candidates.length ?? 0) / pageSize);
+  const rows = result?.candidates.slice((page - 1) * pageSize, page * pageSize) ?? [];
+
   return <>
     <div className="section-heading"><div><h1>Cari bisnis</h1><p className="muted">Hasil hanya memuat bisnis yang mencantumkan nomor HP di listing.</p></div></div>
-    <div className="report-grid">
+    <div className="business-search">
       <section className="surface" aria-label="Pencarian bisnis">
         {loading && <p role="status">Memuat area penjualan…</p>}
         {loadError && <p className="notice" role="alert">{loadError} <button type="button" className="text-button" onClick={() => setReload((value) => value + 1)}>Coba lagi</button></p>}
-        {!loading && !loadError && areas && (areas.primary.length || areas.secondary.length ? <form className="crm-form" onSubmit={search}>
+        {!loading && !loadError && areas && (areas.primary.length || areas.secondary.length ? <form className="crm-form business-search-form" onSubmit={search}>
           <label className="crm-field">Kata kunci<input type="search" value={term} required maxLength={100} placeholder="Contoh: grosir frozen food" disabled={searching} onChange={(event) => setTerm(event.target.value)} /></label>
           <SelectField label="Area penjualan" placeholder="Pilih area" required value={area} disabled={searching} onValueChange={setArea}>
             {areas.primary.length > 0 && <SelectGroup label="Area utama">{areas.primary.map((name) => <SelectOption key={name} value={name}>{name}</SelectOption>)}</SelectGroup>}
@@ -119,13 +126,42 @@ export default function BusinessProspectsForm({ active, onDraft }: { active: boo
         <p className="muted" role="status">{searching ? "Runner lokal sedang mencari. Proses ini bisa memakan waktu beberapa menit." : result ? `${result.places_read} listing dibaca · ${result.area_matches} kandidat dengan nomor HP di ${result.area}.` : searchError ? "" : "Hasil muncul setelah pencarian selesai."}</p>
         {result && (result.candidates.length === 0 ? <p>Belum ada bisnis dengan nomor HP yang cocok. Coba kata kunci atau area lain.</p> : <>
           {result.area_matches > result.candidates.length && <p className="muted">Menampilkan {result.candidates.length} kandidat pertama.</p>}
-          <ul className="activity-list">{result.candidates.map((candidate, index) => <li key={index}>
-            <strong>{candidate.business}</strong>
-            <small>{[candidate.category, candidate.area].filter(Boolean).join(" · ")}</small>
-            <small>HP di listing <a href={`tel:${candidate.phone}`}>{candidate.phone}</a></small>
-            <small><a href={candidate.maps_url} target="_blank" rel="noopener noreferrer" aria-label={`Buka ${candidate.business} di Google Maps`}>Buka di Google Maps</a></small>
-            {candidate.website && <small><a href={candidate.website} target="_blank" rel="noopener noreferrer">{new URL(candidate.website).hostname}</a></small>}
-          </li>)}</ul>
+          <div data-slot="table-container" className="business-results-table" role="region" aria-labelledby="business-results" tabIndex={0}>
+            <table data-slot="table" aria-labelledby="business-results">
+              <thead><tr>
+                <th scope="col">Bisnis</th>
+                <th scope="col">Area</th>
+                <th scope="col">Nomor HP</th>
+                <th scope="col">Tautan</th>
+              </tr></thead>
+              <tbody>{rows.map((candidate) => <tr key={candidate.maps_url}>
+                <th scope="row">
+                  {candidate.business}
+                  {candidate.category && <small className="muted">{candidate.category}</small>}
+                </th>
+                <td>{candidate.area}</td>
+                <td><a href={`tel:${candidate.phone}`}>{candidate.phone}</a></td>
+                <td>
+                  <a href={candidate.maps_url} target="_blank" rel="noopener noreferrer" aria-label={`Buka ${candidate.business} di Google Maps`}>Google Maps</a>
+                  {candidate.website && <small><a href={candidate.website} target="_blank" rel="noopener noreferrer">{new URL(candidate.website).hostname}</a></small>}
+                </td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+          {pages > 1 && <nav className="prospects-pagination business-results-pagination" aria-label="Halaman hasil pencarian">
+            <button type="button" aria-label="Halaman sebelumnya" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+              <IconChevronLeft size={18} aria-hidden="true" />
+            </button>
+            {Array.from({ length: pages }, (_, index) => index + 1).map((pageNumber) => (
+              <button key={pageNumber} type="button" aria-current={pageNumber === page ? "page" : undefined} aria-label={`Halaman ${pageNumber}`} onClick={() => setPage(pageNumber)}>
+                {pageNumber}
+              </button>
+            ))}
+            <button type="button" aria-label="Halaman berikutnya" disabled={page >= pages} onClick={() => setPage(page + 1)}>
+              <IconChevronRight size={18} aria-hidden="true" />
+            </button>
+            <span className="sr-only" role="status">Halaman {page} dari {pages}</span>
+          </nav>}
           <div className="detail-section">
             {result.signature ? <button className="button" type="button" disabled={saving || !!saved} onClick={() => { void save(); }}>{saving ? "Menyimpan…" : `Simpan ${result.candidates.length} hasil ke database`}</button> : <p className="muted">Database prospek belum dikonfigurasi.</p>}
             {saveError && <p className="notice" role="alert">{saveError}</p>}

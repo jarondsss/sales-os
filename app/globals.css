@@ -157,6 +157,17 @@ li, small, .lead-id, .notice, .crm-message { overflow-wrap: anywhere; }
 [data-slot="select-scroll"] { display: grid; place-items: center; min-height: 1.6rem; background: var(--surface); }
 .intent-form .crm-field { margin-block: .65rem; }
 .crm-form .button { justify-self: start; align-self: end; }
+.business-search { display: grid; gap: 1rem; }
+.business-search-form { margin-block: 0; }
+.business-search-form input { width: 100%; min-width: 0; }
+.business-results-table table { min-width: 32rem; }
+.business-results-table :is(th, td) { vertical-align: top; overflow-wrap: anywhere; }
+.business-results-table small { display: block; margin-top: .2rem; font-weight: 400; }
+
+@media (min-width: 62rem) {
+  .business-search-form { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto; }
+}
+
 .filters { container: prospect-filters / inline-size; }
 .filter-grid > label { grid-template-columns: minmax(0, 1fr); }
 .filter-grid > label > input { width: 100%; min-width: 0; }
@@ -166,6 +177,10 @@ li, small, .lead-id, .notice, .crm-message { overflow-wrap: anywhere; }
 }
 .simulation { margin-top: 1rem; }
 .prospects-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: 1rem; }
+.business-results-pagination { justify-content: center; gap: .25rem; }
+.business-results-pagination button { display: grid; place-items: center; width: 44px; padding: 0; border-color: transparent; }
+.business-results-pagination button:hover:not(:disabled) { background: var(--subtle); }
+.business-results-pagination button[aria-current="page"] { border-color: var(--line); background: var(--subtle); font-weight: 650; }
 .danger-trigger { margin-block: .65rem; color: #b42318; }
 [data-slot="alert-dialog-overlay"] { position: fixed; inset: 0; z-index: 60; background: #00000055; }
 [data-slot="alert-dialog-content"] { position: fixed; z-index: 61; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: min(calc(100% - 2rem), 30rem); max-height: calc(100dvh - 2rem); overflow: auto; background: var(--surface); padding: clamp(1rem, 4vw, 1.4rem); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 14px 35px #0000002a; }
