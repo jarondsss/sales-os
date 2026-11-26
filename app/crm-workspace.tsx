@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { IconBrandWhatsapp, IconCalendarEvent, IconChevronLeft, IconDashboard, IconFileUpload, IconInnerShadowTop, IconListDetails, IconSearch, IconSettings, IconUsers } from "@tabler/icons-react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { IconArrowDown, IconArrowUp, IconBrandWhatsapp, IconCalendarEvent, IconCheck, IconChevronLeft, IconChevronRight, IconCircleDot, IconDashboard, IconDotsVertical, IconFileUpload, IconFilter, IconFilterPlus, IconInnerShadowTop, IconListDetails, IconPencil, IconSearch, IconSelector, IconSettings, IconUsers, IconX } from "@tabler/icons-react";
 import { motion, useAnimate, useReducedMotion } from "motion/react";
 import { stages, type CrmData, type Lead } from "../lib/crm-model";
 import BusinessProspectsForm from "./business-prospects-form";
@@ -14,7 +14,7 @@ import SpkTargetForm from "./spk-target-form";
 import WhatsAppOutreach from "./whatsapp-outreach";
 import SalesOverview from "./sales-overview";
 import { Badge, Button } from "./ui/dashboard";
-import { SelectField, SelectOption } from "./ui/select-field";
+import { InlineSelect, SelectOption } from "./ui/select-field";
 
 const sections = [
   ["overview", "Ringkasan", IconDashboard], ["leads", "Prospek", IconUsers], ["pipeline", "Pipeline", IconListDetails],
@@ -25,57 +25,296 @@ type Section = (typeof sections)[number][0];
 type OpenLead = (id: string) => void;
 const bandLabels = { high: "Tinggi", medium: "Sedang", low: "Rendah", unknown: "Belum diketahui" };
 
-function LeadRow({ lead, openLead, selected }: { lead: Lead; openLead: OpenLead; selected?: boolean }) {
-  return <button type="button" className="lead-row" aria-pressed={selected} onClick={() => openLead(lead.id)}>
-    <span><strong>{lead.name || lead.id}</strong><small>{[lead.area, lead.model, consentLabel[lead.consent]].filter(Boolean).join(" · ")}</small></span>
-    <span><Badge className="stage-label">{lead.stage}</Badge>{lead.score !== null && <small>{lead.score}/100</small>}</span>
-  </button>;
+const emptyFilters = { consent: "", stage: "", intent: "", query: "", area: "", model: "", minimum: "" };
+type Filters = typeof emptyFilters;
+type FilterKey = keyof Filters;
+type SortKey = "name" | "area" | "model" | "consent" | "stage" | "score" | "createdAt";
+const filterMeta: Record<FilterKey, { label: string; op: string; placeholder?: string; options?: readonly (readonly [string, string])[] }> = {
+  consent: { label: "Izin kontak", op: "is any of", options: Object.entries(consentLabel) },
+  stage: { label: "Tahap", op: "is any of", options: stages.map((stage) => [stage, stage] as const) },
+  intent: { label: "Intent", op: "is any of", options: Object.entries(bandLabels) },
+  query: { label: "Lead", op: "contains", placeholder: "Nama, ID, kontak…" },
+  area: { label: "Area", op: "contains", placeholder: "Area…" },
+  model: { label: "Produk", op: "contains", placeholder: "Produk…" },
+  minimum: { label: "Skor", op: "≥", placeholder: "0–100" },
+};
+
+function filterAndSortLeads(leads: Lead[], filters: Filters, sort: { key: SortKey; asc: boolean }) {
+  const normalized = (value: string) => value.trim().toLowerCase();
+  return leads.filter((lead) =>
+    normalized(`${lead.name} ${lead.id} ${lead.contact}`).includes(normalized(filters.query)) &&
+    normalized(lead.area).includes(normalized(filters.area)) && normalized(lead.model).includes(normalized(filters.model)) &&
+    (!filters.consent || lead.consent === filters.consent) && (!filters.stage || lead.stage === filters.stage) &&
+    (!filters.intent || lead.intent === filters.intent) &&
+    (!filters.minimum || (lead.score !== null && lead.score >= Number(filters.minimum))),
+  ).sort((a, b) => {
+    const dir = sort.asc ? 1 : -1;
+    if (sort.key === "score") return ((a.score ?? -1) - (b.score ?? -1)) * dir;
+    return String(a[sort.key] || "").localeCompare(String(b[sort.key] || ""), "id") * dir;
+  });
+}
+
+function FilterToolbar({ chips, filters, onSetFilter, onToggleChip, onRemoveChip, onClear }: {
+  chips: FilterKey[]; filters: Filters; onSetFilter: (key: FilterKey, value: string) => void;
+  onToggleChip: (key: FilterKey) => void; onRemoveChip: (key: FilterKey) => void; onClear?: () => void;
+}) {
+  return <div className="lead-toolbar">
+    <div className="lead-filter-bar">
+      {chips.map((key) => {
+        const meta = filterMeta[key];
+        return <div key={key} className="filter-chip">
+          <span className="filter-chip-key"><IconCircleDot size={14} aria-hidden="true" />{meta.label}</span>
+          <span className="filter-chip-op">{meta.op}</span>
+          <div className="filter-chip-val">
+            {meta.options ? <InlineSelect label={meta.label} value={filters[key] || "all"} onValueChange={(value) => onSetFilter(key, value === "all" ? "" : value)}>
+              <SelectOption value="all" tone="">Semua</SelectOption>
+              {meta.options.map(([value, label]) => <SelectOption key={value} value={value} tone={key === "stage" ? (value === "Lost" ? "declined" : value === "Review" ? "medium" : "granted") : value}>{label}</SelectOption>)}
+            </InlineSelect> : <input
+              type={key === "minimum" ? "number" : "search"}
+              min={key === "minimum" ? "0" : undefined}
+              max={key === "minimum" ? "100" : undefined}
+              aria-label={meta.label}
+              placeholder={meta.placeholder}
+              value={filters[key]}
+              onChange={(event) => onSetFilter(key, event.target.value)}
+            />}
+          </div>
+          <button type="button" className="filter-chip-remove" title={`Hapus filter ${meta.label}`} aria-label={`Hapus filter ${meta.label}`} onClick={() => onRemoveChip(key)}>
+            <IconDotsVertical size={14} aria-hidden="true" />
+          </button>
+        </div>;
+      })}
+      <details className="filter-add">
+        <summary className="filter-add-btn" aria-label="Tambah filter" title="Tambah filter">
+          <IconFilterPlus size={15} aria-hidden="true" />
+        </summary>
+        <div className="filter-add-menu" role="group" aria-label="Pilih filter">
+          {(Object.keys(filterMeta) as FilterKey[]).map((key) => {
+            const active = chips.includes(key);
+            return <button key={key} type="button" aria-pressed={active} onClick={(event) => {
+              onToggleChip(key);
+              event.currentTarget.closest("details")?.removeAttribute("open");
+            }}>
+              <span>{filterMeta[key].label}</span>
+              {active && <IconCheck size={14} aria-hidden="true" />}
+            </button>;
+          })}
+        </div>
+      </details>
+    </div>
+    {onClear && <button type="button" className="filter-clear-btn" onClick={onClear}>Clear</button>}
+  </div>;
+}
+
+function TableFooter({ label, total, pageSize, currentPage, pages, onPageSizeChange, onPageChange }: {
+  label: string; total: number; pageSize: number; currentPage: number; pages: number;
+  onPageSizeChange: (size: number) => void; onPageChange: (page: number) => void;
+}) {
+  const visiblePages = Array.from({ length: pages }, (_, i) => i + 1).filter((n) => n === 1 || n === pages || Math.abs(n - currentPage) <= 1);
+  return <div className="lead-table-footer">
+    <div className="rows-per-page">
+      <span>Rows per page</span>
+      <InlineSelect label="Rows per page" value={String(pageSize)} onValueChange={(value) => onPageSizeChange(Number(value))}>
+        {[5, 10, 20, 50].map((size) => <SelectOption key={size} value={String(size)}>{size}</SelectOption>)}
+      </InlineSelect>
+    </div>
+    <div className="lead-pagination-bar">
+      <p className="muted">{(currentPage - 1) * pageSize + 1} - {Math.min(currentPage * pageSize, total)} of {total}</p>
+      <nav data-slot="pagination" aria-label={label}>
+        <button type="button" aria-label="Halaman sebelumnya" disabled={currentPage <= 1} onClick={() => onPageChange(currentPage - 1)}>
+          <IconChevronLeft size={16} aria-hidden="true" />
+        </button>
+        {visiblePages.map((pageNumber, index) => (
+          <Fragment key={pageNumber}>
+            {index > 0 && pageNumber - visiblePages[index - 1] > 1 && <span className="pagination-ellipsis" aria-hidden="true">…</span>}
+            <button type="button" aria-current={pageNumber === currentPage ? "page" : undefined} aria-label={`Halaman ${pageNumber}`} onClick={() => onPageChange(pageNumber)}>
+              {pageNumber}
+            </button>
+          </Fragment>
+        ))}
+        <button type="button" aria-label="Halaman berikutnya" disabled={currentPage >= pages} onClick={() => onPageChange(currentPage + 1)}>
+          <IconChevronRight size={16} aria-hidden="true" />
+        </button>
+        <span className="sr-only" role="status">Halaman {currentPage} dari {pages}</span>
+      </nav>
+    </div>
+  </div>;
 }
 
 function Prospects({ data, selected, openLead, detail }: { data: CrmData; selected: string; openLead: OpenLead; detail: ReactNode }) {
-  const [filters, setFilters] = useState({ query: "", area: "", model: "", consent: "", intent: "", minimum: "" });
-  const normalized = (value: string) => value.trim().toLowerCase();
-  const setFilter = (name: keyof typeof filters, value: string) => setFilters((current) => ({ ...current, [name]: value }));
-  const filtered = data.leads.filter((lead) =>
-    normalized(`${lead.name} ${lead.id}`).includes(normalized(filters.query)) &&
-    normalized(lead.area).includes(normalized(filters.area)) && normalized(lead.model).includes(normalized(filters.model)) &&
-    (!filters.consent || lead.consent === filters.consent) && (!filters.intent || lead.intent === filters.intent) &&
-    (!filters.minimum || (lead.score !== null && lead.score >= Number(filters.minimum))),
-  );
+  const [filters, setFilters] = useState(emptyFilters);
+  const [chips, setChips] = useState<FilterKey[]>(["consent"]);
+  const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: "createdAt", asc: false });
+  const [pageSize, setPageSize] = useState(5);
+  const [page, setPage] = useState(1);
+  const setFilter = (name: FilterKey, value: string) => { setFilters((current) => ({ ...current, [name]: value })); setPage(1); };
+  const toggleChip = (key: FilterKey) => {
+    setChips((current) => current.includes(key) ? (current.length > 1 ? current.filter((item) => item !== key) : current) : [...current, key]);
+    if (chips.includes(key)) setFilter(key, "");
+  };
+  const removeChip = (key: FilterKey) => {
+    setFilter(key, "");
+    setChips((current) => current.length > 1 ? current.filter((item) => item !== key) : current);
+  };
+  const clearFilters = () => { setFilters(emptyFilters); setChips(["consent"]); setPage(1); };
+  const toggleSort = (key: SortKey) => setSort((current) => ({ key, asc: current.key === key ? !current.asc : true }));
+  const sortIcon = (key: SortKey) => sort.key !== key ? <IconSelector size={14} aria-hidden="true" /> : sort.asc ? <IconArrowUp size={14} aria-hidden="true" /> : <IconArrowDown size={14} aria-hidden="true" />;
+
+  // ponytail: client-side filter + page slice handles <5k leads; move to server query when MASTER_LEADS exceeds 5k rows.
+  const filtered = filterAndSortLeads(data.leads, filters, sort);
+  const total = filtered.length;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const currentPage = Math.min(page, pages);
+  const rows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   return <>
-    <div className="section-heading"><h1>Prospek</h1><span className="muted">{filtered.length} dari {data.leads.length} lead</span></div>
+    <div className="section-heading"><h1>Prospek</h1><span className="muted">{total} dari {data.leads.length} lead di Master Database</span></div>
     <div className="lead-layout">
-      <section className="surface" aria-label="Daftar prospek">
-        <label>Cari nama atau Lead ID<input type="search" value={filters.query} onChange={(event) => setFilter("query", event.target.value)} /></label>
-        <details className="filters"><summary>Filter prospek</summary><div className="filter-grid">
-          <label>Area<input value={filters.area} onChange={(event) => setFilter("area", event.target.value)} /></label>
-          <label>Produk<input value={filters.model} onChange={(event) => setFilter("model", event.target.value)} /></label>
-          <SelectField label="Izin kontak" value={filters.consent || "all"} onValueChange={(value) => setFilter("consent", value === "all" ? "" : value)}><SelectOption value="all">Semua</SelectOption>{Object.entries(consentLabel).map(([value, label]) => <SelectOption key={value} value={value}>{label}</SelectOption>)}</SelectField>
-          <SelectField label="Intent" value={filters.intent || "all"} onValueChange={(value) => setFilter("intent", value === "all" ? "" : value)}><SelectOption value="all">Semua</SelectOption>{Object.entries(bandLabels).map(([value, label]) => <SelectOption key={value} value={value}>{label}</SelectOption>)}</SelectField>
-          <label>Skor minimum<input type="number" min="0" max="100" value={filters.minimum} onChange={(event) => setFilter("minimum", event.target.value)} /></label>
-        </div></details>
-        {filtered.length === 0 ? <p className="muted">{data.leads.length ? "Tidak ada lead yang cocok dengan filter." : "Belum ada prospek. Impor batch untuk mulai."}</p> : <ul className="lead-list">
-          {filtered.slice().reverse().map((lead) => <li key={lead.id}><LeadRow lead={lead} openLead={openLead} selected={lead.id === selected} /></li>)}
-        </ul>}
+      <section className="surface lead-table-card" aria-label="Daftar prospek">
+        <FilterToolbar chips={chips} filters={filters} onSetFilter={setFilter} onToggleChip={toggleChip} onRemoveChip={removeChip} onClear={clearFilters} />
+        {total === 0 ? <p className="muted lead-table-empty">{data.leads.length ? "Tidak ada lead yang cocok dengan filter." : "Belum ada prospek. Impor batch atau tambahkan dari Cari bisnis untuk mulai."}</p> : <>
+          <div data-slot="table-container" className="business-results-table saved-prospects-table lead-master-table" role="region" aria-label="Tabel Master Leads" tabIndex={0}>
+            <table data-slot="table" aria-label="Tabel Master Leads">
+              <thead><tr>
+                <th scope="col"><button type="button" className="table-sort-btn" onClick={() => toggleSort("name")}>Lead {sortIcon("name")}</button></th>
+                <th scope="col"><button type="button" className="table-sort-btn" onClick={() => toggleSort("area")}>Area {sortIcon("area")}</button></th>
+                <th scope="col">Kontak</th>
+                <th scope="col"><button type="button" className="table-sort-btn" onClick={() => toggleSort("model")}>Produk {sortIcon("model")}</button></th>
+                <th scope="col"><button type="button" className="table-sort-btn" onClick={() => toggleSort("consent")}>Izin kontak {sortIcon("consent")}</button></th>
+                <th scope="col"><button type="button" className="table-sort-btn" onClick={() => toggleSort("stage")}>Tahap {sortIcon("stage")}</button></th>
+                <th scope="col"><button type="button" className="table-sort-btn" onClick={() => toggleSort("score")}>Intent & skor {sortIcon("score")}</button></th>
+                <th scope="col"><button type="button" className="table-sort-btn" onClick={() => toggleSort("createdAt")}>Terdaftar {sortIcon("createdAt")}</button></th>
+                <th scope="col" className="prospect-actions-col">Aksi</th>
+              </tr></thead>
+              <tbody>{rows.map((lead) => <tr key={lead.id} data-selected={lead.id === selected || undefined}>
+                <th scope="row">
+                  <span className="prospect-name">{lead.name || lead.id}</span>
+                  <small className="muted lead-id">{[lead.id, data.sources[lead.source] || lead.source].filter(Boolean).join(" · ")}</small>
+                </th>
+                <td>{lead.area || "—"}</td>
+                <td className="prospect-phone">
+                  {lead.contact ? (/^\+62\d+$/.test(lead.contact) ? <a href={`tel:${lead.contact}`}>{lead.contact}</a> : lead.contact) : "—"}
+                  {lead.channel && <small className="muted">{lead.channel}</small>}
+                </td>
+                <td>
+                  {lead.model || "—"}
+                  {lead.payment && <small className="muted">{lead.payment}</small>}
+                </td>
+                <td><span className="status-pill" data-tone={lead.consent}><span className="status-dot" aria-hidden="true" />{consentLabel[lead.consent]}</span></td>
+                <td><Badge className="stage-label">{lead.stage}</Badge></td>
+                <td className="prospect-phone"><span className="intent-cell" data-tone={lead.intent}><span className="status-dot" aria-hidden="true" />{lead.score !== null ? `${bandLabels[lead.intent]} · ${lead.score}/100` : bandLabels[lead.intent]}</span></td>
+                <td className="prospect-date">{lead.createdAt ? <time dateTime={lead.createdAt}>{lead.createdAt}</time> : "—"}</td>
+                <td className="prospect-actions">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="icon-button"
+                    title={`Edit ${lead.name || lead.id}`}
+                    aria-label={`Edit ${lead.name || lead.id}`}
+                    aria-haspopup="dialog"
+                    aria-expanded={lead.id === selected}
+                    onClick={() => openLead(lead.id)}
+                  >
+                    <IconPencil size={17} aria-hidden="true" />
+                  </Button>
+                </td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+          <TableFooter label="Halaman master leads" total={total} pageSize={pageSize} currentPage={currentPage} pages={pages} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} onPageChange={setPage} />
+        </>}
       </section>
-      <div className="surface lead-pane">{detail ?? <p className="muted">Pilih lead untuk melihat tahap dan aktivitasnya.</p>}</div>
+      {detail}
     </div>
   </>;
 }
 
 function Pipeline({ data, openLead }: { data: CrmData; openLead: OpenLead }) {
-  const grouped = new Map<string, Lead[]>();
-  for (const lead of data.leads) {
-    const existing = grouped.get(lead.stage) ?? [];
-    existing.push(lead);
-    grouped.set(lead.stage, existing);
-  }
-  return <><h1>Pipeline</h1>{grouped.size === 0 ? <p className="surface muted">Belum ada lead di pipeline.</p> : <div className="pipeline-board">
-    {stages.filter((stage) => grouped.has(stage)).map((stage) => <section className="surface" key={stage}>
-      <div className="section-heading"><h2>{stage}</h2><span>{grouped.get(stage)?.length}</span></div>
-      <ul className="lead-list">{grouped.get(stage)?.map((lead) => <li key={lead.id}><LeadRow lead={lead} openLead={openLead} /></li>)}</ul>
-    </section>)}
-  </div>}</>;
+  const [filters, setFilters] = useState(emptyFilters);
+  const [chips, setChips] = useState<FilterKey[]>(["stage", "intent"]);
+  const [showFilters, setShowFilters] = useState(false);
+  const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: "createdAt", asc: false });
+  const [pageSize, setPageSize] = useState(10);
+  const [page, setPage] = useState(1);
+
+  const setFilter = (name: FilterKey, value: string) => { setFilters((current) => ({ ...current, [name]: value })); setPage(1); };
+  const toggleChip = (key: FilterKey) => {
+    setChips((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key]);
+    if (chips.includes(key)) setFilter(key, "");
+  };
+  const removeChip = (key: FilterKey) => {
+    setFilter(key, "");
+    setChips((current) => current.filter((item) => item !== key));
+  };
+  const resetPipeline = () => {
+    setFilters(emptyFilters);
+    setChips([]);
+    setShowFilters(false);
+    setSort({ key: "createdAt", asc: false });
+    setPage(1);
+  };
+  const toggleSort = (key: SortKey) => setSort((current) => ({ key, asc: current.key === key ? !current.asc : true }));
+  const sortIcon = (key: SortKey) => sort.key !== key ? <IconSelector size={14} aria-hidden="true" /> : sort.asc ? <IconArrowUp size={14} aria-hidden="true" /> : <IconArrowDown size={14} aria-hidden="true" />;
+
+  const latestOrderByLead = new Map(data.orders.map((order) => [order.leadId, order]));
+  const filtered = filterAndSortLeads(data.leads, filters, sort);
+  const total = filtered.length;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const currentPage = Math.min(page, pages);
+  const rows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const activeCount = Object.values(filters).filter(Boolean).length || chips.length;
+
+  return <section className="surface lead-table-card" aria-label="Pipeline deals">
+    <div className="pipeline-card-header">
+      <div>
+        <h1>Pipeline</h1>
+        <p className="muted">{total} of {data.leads.length} deals</p>
+      </div>
+      <div className="pipeline-header-actions">
+        <button type="button" className="pipeline-filter-toggle" aria-expanded={showFilters} onClick={() => {
+          if (!showFilters && chips.length === 0) setChips(["stage", "intent"]);
+          setShowFilters((open) => !open);
+        }}>
+          <IconFilter size={15} aria-hidden="true" />
+          <span>Advanced filter</span>
+          {activeCount > 0 && <span className="filter-count-badge">{activeCount}</span>}
+        </button>
+        <button type="button" className="filter-clear-btn" onClick={resetPipeline}>Reset</button>
+      </div>
+    </div>
+    {showFilters && <FilterToolbar chips={chips} filters={filters} onSetFilter={setFilter} onToggleChip={toggleChip} onRemoveChip={removeChip} />}
+    {total === 0 ? <p className="muted lead-table-empty">{data.leads.length ? "Tidak ada deal di pipeline yang cocok dengan filter." : "Belum ada lead di pipeline."}</p> : <>
+      <div data-slot="table-container" className="business-results-table saved-prospects-table lead-master-table pipeline-table" role="region" aria-label="Tabel Pipeline" tabIndex={0}>
+        <table data-slot="table" aria-label="Tabel Pipeline">
+          <thead><tr>
+            <th scope="col"><button type="button" className="table-sort-btn" onClick={() => toggleSort("name")}>Deal {sortIcon("name")}</button></th>
+            <th scope="col"><button type="button" className="table-sort-btn" onClick={() => toggleSort("area")}>Account {sortIcon("area")}</button></th>
+            <th scope="col"><button type="button" className="table-sort-btn" onClick={() => toggleSort("stage")}>Stage {sortIcon("stage")}</button></th>
+            <th scope="col"><button type="button" className="table-sort-btn" onClick={() => toggleSort("model")}>Value {sortIcon("model")}</button></th>
+            <th scope="col" className="pipeline-num"><button type="button" className="table-sort-btn" onClick={() => toggleSort("score")}>Prob. {sortIcon("score")}</button></th>
+            <th scope="col" className="pipeline-num"><button type="button" className="table-sort-btn" onClick={() => toggleSort("createdAt")}>Close Date {sortIcon("createdAt")}</button></th>
+          </tr></thead>
+          <tbody>{rows.map((lead) => {
+            const order = latestOrderByLead.get(lead.id);
+            const closeDate = order?.delivered || order?.decision || order?.signed || lead.createdAt;
+            const valueText = [lead.model, order ? (order.delivered ? "Delivery" : order.leasing === "approved" ? "Approved" : "SPK") : lead.payment].filter(Boolean).join(" · ") || "—";
+            return <tr key={lead.id} className="pipeline-row" onClick={() => openLead(lead.id)}>
+              <th scope="row">
+                <button type="button" className="pipeline-deal-btn" onClick={(event) => { event.stopPropagation(); openLead(lead.id); }}>
+                  {lead.name || lead.id}
+                </button>
+              </th>
+              <td>{[lead.area, data.sources[lead.source] || lead.source].filter(Boolean).join(" · ") || "—"}</td>
+              <td><Badge className="stage-label">{lead.stage}</Badge></td>
+              <td className="pipeline-value">{valueText}</td>
+              <td className="pipeline-num">{lead.score !== null ? `${lead.score}%` : "—"}</td>
+              <td className="pipeline-num prospect-date">{closeDate ? <time dateTime={closeDate}>{closeDate}</time> : "—"}</td>
+            </tr>;
+          })}</tbody>
+        </table>
+      </div>
+      <TableFooter label="Halaman pipeline" total={total} pageSize={pageSize} currentPage={currentPage} pages={pages} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} onPageChange={setPage} />
+    </>}
+  </section>;
 }
 
 function DailyAction({ data, openLead }: { data: CrmData; openLead: OpenLead }) {
@@ -134,6 +373,7 @@ export default function CrmWorkspace({ email, signOutControl }: { email: string;
     }
   }, []);
   useEffect(() => { void refresh(); return () => loading.current?.abort(); }, [refresh]);
+  useEffect(() => { if (section === "leads") void refresh(); }, [section, refresh]);
   useEffect(() => { if (section === "leads" && selected) detailPanel.current?.focus(); }, [section, selected]);
   useEffect(() => {
     if (reduceMotion || !content.current) return;
@@ -142,6 +382,7 @@ export default function CrmWorkspace({ email, signOutControl }: { email: string;
   }, [section, reduceMotion, animate, content]);
 
   function openLead(id: string) { setMessage(""); setSelected(id); setSection("leads"); }
+  function closeLead() { if (!busy) { setMessage(""); setSelected(""); } }
   function closeMobileMenu() {
     if (!mobileMenuOpen) return;
     setMobileMenuOpen(false);
@@ -221,7 +462,17 @@ export default function CrmWorkspace({ email, signOutControl }: { email: string;
       {error && <div className="notice" role="alert">{error} <button type="button" className="text-button" onClick={() => { void refresh(); }}>Muat ulang</button></div>}
       {!data && !error && <p role="status">Memuat CRM…</p>}
       {data && section === "overview" && <SalesOverview data={data} openFollowUp={() => setSection("tasks")} openPipeline={() => setSection("pipeline")} />}
-      {data && section === "leads" && <Prospects data={data} selected={selected} openLead={openLead} detail={lead ? <div ref={detailPanel} tabIndex={-1}><CrmLead key={lead.id} {...{ lead, data, busy, mutate, message }} /></div> : null} />}
+      {data && section === "leads" && <Prospects data={data} selected={selected} openLead={openLead} detail={lead ? <>
+        <div className="lead-modal-overlay" aria-hidden="true" onClick={closeLead} />
+        <div ref={detailPanel} role="dialog" aria-modal="true" aria-labelledby="lead-detail-title" className="surface lead-modal" tabIndex={-1} onKeyDown={(event) => {
+          if (event.key === "Escape" && !event.defaultPrevented) { event.stopPropagation(); closeLead(); }
+        }}>
+          <Button type="button" variant="outline" className="icon-button lead-modal-close" aria-label="Tutup detail prospek" title="Tutup" disabled={busy} onClick={closeLead}>
+            <IconX size={17} aria-hidden="true" />
+          </Button>
+          <CrmLead key={lead.id} {...{ lead, data, busy, mutate, message }} />
+        </div>
+      </> : null} />}
       {data && section === "pipeline" && <Pipeline data={data} openLead={openLead} />}
       {data && section === "tasks" && <DailyAction data={data} openLead={openLead} />}
       <div hidden={section !== "business"}><BusinessProspectsForm active={section === "business"} onDraft={(id) => { setWhatsAppProspect(id); setSection("whatsapp"); }} /></div>

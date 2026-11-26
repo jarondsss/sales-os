@@ -67,19 +67,19 @@ export default function LeadIntentForm({ onSave, saving = false }: { onSave?: (i
     <section aria-labelledby="lead-intent-heading">
       <h2 id="lead-intent-heading">Uji intent dan scoring</h2>
       <form className="intent-form" onSubmit={assess}>
-        <p>
-          <label htmlFor="intent-note">Catatan minat</label><br />
+        <div className="crm-field">
+          <label htmlFor="intent-note">Catatan minat</label>
           <textarea id="intent-note" name="note" aria-describedby="intent-note-help" rows={3} maxLength={800}
-            placeholder="Contoh: Saya mau jadwal test drive." style={{ width: "100%", boxSizing: "border-box" }} />
-          <span id="intent-note-help">OpenRouter hanya menerima label sinyal. Untuk deployment uji, pakai catatan dummy.</span>
-        </p>
+            placeholder="Contoh: Saya mau jadwal test drive." />
+          <small id="intent-note-help" className="muted">OpenRouter hanya menerima label sinyal. Untuk deployment uji, pakai catatan dummy.</small>
+        </div>
         <SelectField label="Intent manual" name="manualIntent" defaultValue="unknown">
-          <SelectOption value="unknown">Gunakan klasifikasi AI</SelectOption>
-          {(["high", "medium", "low"] as const).map((level) => <SelectOption key={level} value={level}>{intentLabels[level]}</SelectOption>)}
+          <SelectOption value="unknown" tone="">Gunakan klasifikasi AI</SelectOption>
+          {(["high", "medium", "low"] as const).map((level) => <SelectOption key={level} value={level} tone={level}>{intentLabels[level]}</SelectOption>)}
         </SelectField>
         {factors.map(({ key, title, labels }) => (
           <SelectField key={key} label={title} name={key} defaultValue="unknown">
-            {evidenceLevels.map((level, index) => <SelectOption key={level} value={level}>{labels[index]}</SelectOption>)}
+            {evidenceLevels.map((level, index) => <SelectOption key={level} value={level} tone={level}>{labels[index]}</SelectOption>)}
           </SelectField>
         ))}
         <button type="submit" disabled={busy || saving}>Hitung penilaian</button>

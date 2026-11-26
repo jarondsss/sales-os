@@ -10,7 +10,7 @@ const rawHeaders = "batch_id source_id source_file_id row_number source_record_i
 const logHeaders = "run_id batch_id engine started_at finished_at status received_count accepted_count duplicate_count invalid_count error_summary";
 
 type Cell = string | number;
-type Row = { recordId: string; name: string; area: string; issue: string };
+type Row = { recordId: string; name: string; area: string; phone: string; issue: string };
 type Batch = { fileId: string; rows: Row[] };
 type Metadata = { metadataId: number; metadataKey: string; metadataValue?: string };
 type Layout = { sheets: { properties: { sheetId: number; title: string } }[]; developerMetadata?: Metadata[] };
@@ -27,17 +27,20 @@ function parseRow(value: unknown): Row {
   const id = input?.source_record_id;
   const name = input?.lead_name;
   const area = input?.area;
+  const phone = input?.phone;
   const recordId = typeof id === "string" && id.trim().length <= 128 ? id.trim() : "";
-  const row = { recordId, name: "", area: "", issue: "" };
+  const row = { recordId, name: "", area: "", phone: "", issue: "" };
 
   if (!input) row.issue = "Baris harus berupa objek JSON.";
-  else if (Object.keys(input).some((key) => !["source_record_id", "lead_name", "area"].includes(key))) row.issue = "Baris memuat kolom yang belum didukung.";
+  else if (Object.keys(input).some((key) => !["source_record_id", "lead_name", "area", "phone"].includes(key))) row.issue = "Baris memuat kolom yang belum didukung.";
+  else if (phone !== undefined && (typeof phone !== "string" || !/^\+62\d{8,13}$/.test(phone))) row.issue = "Nomor HP harus format +62.";
   else if (id !== undefined && (typeof id !== "string" || id.trim().length > 128)) row.issue = "ID record harus teks maksimal 128 karakter.";
   else if (typeof name !== "string" || !name.trim() || name.trim().length > 160) row.issue = "Nama lead wajib diisi, maksimal 160 karakter.";
   else if (area !== undefined && (typeof area !== "string" || area.trim().length > 120)) row.issue = "Area harus teks maksimal 120 karakter.";
   else {
     row.name = name.trim().replace(/\s+/g, " ");
     row.area = typeof area === "string" ? area.trim().replace(/\s+/g, " ") : "";
+    row.phone = typeof phone === "string" ? phone : "";
   }
   return row;
 }
@@ -75,6 +78,15 @@ function assertHeaders(values: Cell[][], headers: string) {
   }
 }
 
+function nextSequentialId(leadIds: Set<string>) {
+  let max = 0;
+  for (const id of leadIds) {
+    const match = /^LEAD-(\d+)$/.exec(id);
+    if (match) max = Math.max(max, Number(match[1]));
+  }
+  return max + 1;
+}
+
 function buildRows(batch: Batch, master: Cell[][], raw: Cell[][]) {
   const known = new Map<string, string | null>();
   const leadIds = new Set<string>();
@@ -95,19 +107,19 @@ function buildRows(batch: Batch, master: Cell[][], raw: Cell[][]) {
     }
   }
 
+  let nextSeq = nextSequentialId(leadIds);
   const leads: { id: string; row: Row }[] = [];
   const results = batch.rows.map((row, index): ImportRowResult => {
     const rowNumber = index + 1;
     const key = identity(sourceId, row.recordId, batch.fileId, rowNumber);
     const match = known.get(key);
-    const id = `LEAD-${digest(key).slice(0, 24)}`;
     const issue = row.issue || (match === null ? "ID sumber ambigu di workbook." : "");
 
     if (issue) return { row_number: rowNumber, status: "invalid", lead_id: "", issue };
     if (match) return { row_number: rowNumber, status: "duplicate", lead_id: match, issue: "Lead sudah tercatat." };
-    if (leadIds.has(id)) return { row_number: rowNumber, status: "invalid", lead_id: "", issue: "Lead ID sudah dipakai oleh record lain." };
-    remember(key, id);
+    const id = `LEAD-${String(nextSeq++).padStart(6, "0")}`;
     leadIds.add(id);
+    remember(key, id);
     leads.push({ id, row });
     return { row_number: rowNumber, status: "accepted", lead_id: id, issue: "" };
   });
@@ -203,7 +215,7 @@ export async function importInboundBatch(batch: Batch) {
       result.status, result.lead_id, result.issue, finishedAt,
     ])));
     if (leads.length) requests.push(appendRows(layout, "MASTER_LEADS", leads.map(({ id, row }) => [
-      id, finishedAt, sourceId, row.recordId, "", row.name, row.area, "", "", "unknown", "", "",
+      id, finishedAt, sourceId, row.recordId, "", row.name, row.area, row.phone ? "whatsapp" : "", row.phone, "unknown", "", "",
       "unknown", "unknown", "", "unknown", "", "", "", "", "", "", finishedAt,
     ])));
     requests.push(appendRows(layout, "ENGINE_LOGS", [[

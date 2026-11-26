@@ -1,8 +1,9 @@
 "use client";
 
-import { IconChevronDown, IconExternalLink, IconFolder, IconInnerShadowTop, IconPencil } from "@tabler/icons-react";
+import { IconCheck, IconChevronDown, IconExternalLink, IconFolder, IconInnerShadowTop, IconPencil } from "@tabler/icons-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { SavedBusinessProspects } from "../lib/business-prospect-db";
+import { addProspectLead } from "./saved-business-prospects";
 
 const flyerFolder = "https://drive.google.com/drive/folders/1Zt2gUJ-fgyJlEXvgEZ8tC9LNHh8x1acq";
 const whatsappWeb = "https://web.whatsapp.com";
@@ -169,8 +170,11 @@ export default function WhatsAppOutreach({ initialId, openBusiness }: { initialI
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => pickRecipient(prospect.id)}
                     >
-                      <strong>{prospect.name}</strong>
-                      <small className="muted">{[prospect.area, prospect.phone].filter(Boolean).join(" · ")}</small>
+                      <div>
+                        <strong className="select-item-tone" data-tone="granted"><span className="status-dot" aria-hidden="true" />{prospect.name}</strong>
+                        <small className="muted">{[prospect.area, prospect.phone].filter(Boolean).join(" · ")}</small>
+                      </div>
+                      {prospect.id === selectedId && <IconCheck size={15} aria-hidden="true" />}
                     </li>
                   ))}
                 </ul>
@@ -213,7 +217,7 @@ export default function WhatsAppOutreach({ initialId, openBusiness }: { initialI
         {flyer.trim() && !usableFlyer && <p className="select-error" role="status">Pakai link flyer yang diawali https://.</p>}
         <div className="wa-card-foot">
           {chat && !generating ? (
-            <a className="button button-link wa-send-cta" href={chat} referrerPolicy="no-referrer">
+            <a className="button button-link wa-send-cta" href={chat} referrerPolicy="no-referrer" onClick={() => { void addProspectLead(selected); }}>
               <IconExternalLink size={16} aria-hidden="true" />
               <span>Buka WhatsApp Web</span>
             </a>

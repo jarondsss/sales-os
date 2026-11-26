@@ -35,8 +35,8 @@ function ActionForm({ action, label, busy, mutate, children, fields, reset = fal
 
 function ChannelField({ value }: { value: string }) {
   return <SelectField label="Kanal" name="channel" defaultValue={channels.some((channel) => channel === value) ? value : "none"}>
-    <SelectOption value="none">Pilih kanal</SelectOption>
-    {channels.map((channel) => <SelectOption key={channel} value={channel}>{channelLabel[channel]}</SelectOption>)}
+    <SelectOption value="none" tone="">Pilih kanal</SelectOption>
+    {channels.map((channel) => <SelectOption key={channel} value={channel} tone="granted">{channelLabel[channel]}</SelectOption>)}
   </SelectField>;
 }
 
@@ -94,19 +94,19 @@ export default function CrmLead({ lead, data, busy, mutate, message }: { lead: L
       <h3 id="pipeline-detail-title">Tahap dan SPK</h3>
       {moves.length > 0 && <ActionForm key={lead.stage} action="advance" label="Pindahkan tahap" {...writable} reset>
         <SelectField label="Tahap berikutnya" name="stage" defaultValue={moves[0]} required>
-          {moves.map((stage) => <SelectOption key={stage} value={stage}>{stage}</SelectOption>)}
+          {moves.map((stage) => <SelectOption key={stage} value={stage} tone={stage === "Lost" ? "declined" : stage === "Review" ? "medium" : "granted"}>{stage}</SelectOption>)}
         </SelectField>
         <label>Alasan perpindahan<input name="reason" maxLength={240} /></label>
       </ActionForm>}
       {activeOrders.length > 1 && <p className="notice">Ada lebih dari satu SPK aktif. Cocokkan datanya di Sheets.</p>}
       {lead.stage === "Negotiation" && activeOrders.length === 0 && <ActionForm action="spk" label="Catat SPK" {...writable}>
         <DateField label="Tanggal tanda tangan" today={data.today} />
-        <SelectField label="Metode pembayaran" name="payment" placeholder="Pilih metode" required><SelectOption value="credit">Kredit</SelectOption><SelectOption value="cash">Tunai</SelectOption></SelectField>
+        <SelectField label="Metode pembayaran" name="payment" placeholder="Pilih metode" required><SelectOption value="credit" tone="credit">Kredit</SelectOption><SelectOption value="cash" tone="cash">Tunai</SelectOption></SelectField>
         <label>Catatan SPK<input name="notes" maxLength={300} /></label>
       </ActionForm>}
       {order && lead.stage === "Leasing Survey" && order.leasing === "pending" && <ActionForm action="leasing" label="Simpan keputusan leasing" {...writable}>
         <DateField label="Tanggal keputusan" today={data.today} min={order.signed} />
-        <SelectField label="Keputusan leasing" name="status" defaultValue="approved" required><SelectOption value="approved">Disetujui</SelectOption><SelectOption value="rejected">Ditolak</SelectOption></SelectField>
+        <SelectField label="Keputusan leasing" name="status" defaultValue="approved" required><SelectOption value="approved" tone="approved">Disetujui</SelectOption><SelectOption value="rejected" tone="rejected">Ditolak</SelectOption></SelectField>
         <label>Alasan keputusan<input name="reason" maxLength={240} /></label>
       </ActionForm>}
       {readyForDelivery && <ActionForm action="delivery" label="Catat delivery" {...writable}>
@@ -132,7 +132,7 @@ export default function CrmLead({ lead, data, busy, mutate, message }: { lead: L
       {lead.evidence && <p className="muted">{lead.evidence} · {lead.consentAt.slice(0, 10)}</p>}
       <ActionForm key={lead.consentAt} action="consent" label="Simpan izin kontak" {...writable}>
         <SelectField label="Status izin" name="status" defaultValue={lead.consent}>
-          {Object.entries(consentLabel).map(([value, label]) => <SelectOption key={value} value={value}>{label}</SelectOption>)}
+          {Object.entries(consentLabel).map(([value, label]) => <SelectOption key={value} value={value} tone={value}>{label}</SelectOption>)}
         </SelectField>
         <ChannelField value={lead.channel} />
         <label>Bukti atau alasan izin<input name="evidence" maxLength={500} defaultValue={lead.evidence} /></label>
@@ -150,7 +150,7 @@ export default function CrmLead({ lead, data, busy, mutate, message }: { lead: L
         <strong>{task.title}</strong><span>{task.date} · {taskLabel[task.status] ?? task.status}</span>
         {task.outcome && <small>{task.outcome}</small>}
         {task.status === "open" && <ActionForm action="finish_task" label="Tutup tugas" fields={{ taskId: task.id }} {...writable}>
-          <SelectField key={String(followUp)} label="Status penutupan" name="status" defaultValue={followUp ? "done" : "canceled"}>{followUp && <SelectOption value="done">Selesai</SelectOption>}<SelectOption value="canceled">Dibatalkan</SelectOption></SelectField>
+          <SelectField key={String(followUp)} label="Status penutupan" name="status" defaultValue={followUp ? "done" : "canceled"}>{followUp && <SelectOption value="done" tone="done">Selesai</SelectOption>}<SelectOption value="canceled" tone="canceled">Dibatalkan</SelectOption></SelectField>
           <label>Hasil tugas<input name="outcome" maxLength={160} required /></label>
         </ActionForm>}
       </li>)}</ul>
@@ -158,7 +158,7 @@ export default function CrmLead({ lead, data, busy, mutate, message }: { lead: L
 
     <details className="detail-section"><summary>Riwayat kontak ({contacts.length})</summary>
       <ActionForm action="contact" label="Catat kontak" {...writable} reset>
-        <SelectField key={String(followUp)} label="Arah kontak" name="direction" defaultValue="inbound"><SelectOption value="inbound">Inbound</SelectOption>{followUp && <SelectOption value="outbound">Outbound</SelectOption>}</SelectField>
+        <SelectField key={String(followUp)} label="Arah kontak" name="direction" defaultValue="inbound"><SelectOption value="inbound" tone="inbound">Inbound</SelectOption>{followUp && <SelectOption value="outbound" tone="outbound">Outbound</SelectOption>}</SelectField>
         <ChannelField value={lead.channel} />
         <label>Hasil kontak<input name="outcome" required maxLength={160} /></label>
         <label>Catatan kontak<input name="notes" maxLength={500} /></label>

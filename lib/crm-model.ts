@@ -6,7 +6,7 @@ export const channels = ["whatsapp", "phone", "email", "in_person"] as const;
 export const consentStatuses = ["unknown", "granted", "declined", "opt_out"] as const;
 export type Consent = (typeof consentStatuses)[number];
 
-export type Lead = { id: string; name: string; area: string; model: string; source: string; channel: string; consent: Consent; evidence: string; consentAt: string; stage: Stage; intent: Intent; score: number | null; scoreReason: string; payment: string };
+export type Lead = { id: string; createdAt: string; name: string; area: string; model: string; source: string; channel: string; contact: string; consent: Consent; evidence: string; consentAt: string; stage: Stage; intent: Intent; score: number | null; scoreReason: string; payment: string };
 export type Task = { id: string; leadId: string; date: string; title: string; status: string; closedAt: string; outcome: string };
 export type Contact = { id: string; leadId: string; time: string; channel: string; direction: string; outcome: string; notes: string };
 export type Event = { id: string; leadId: string; from: string; to: string; time: string; reason: string };

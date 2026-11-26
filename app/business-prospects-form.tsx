@@ -114,8 +114,8 @@ export default function BusinessProspectsForm({ active, onDraft }: { active: boo
         {!loading && !loadError && areas && (areas.primary.length || areas.secondary.length ? <form className="crm-form business-search-form" onSubmit={search}>
           <label className="crm-field">Kata kunci<input type="search" value={term} required maxLength={100} placeholder="Contoh: grosir frozen food" disabled={searching} onChange={(event) => setTerm(event.target.value)} /></label>
           <SelectField label="Area penjualan" placeholder="Pilih area" required value={area} disabled={searching} onValueChange={setArea}>
-            {areas.primary.length > 0 && <SelectGroup label="Area utama">{areas.primary.map((name) => <SelectOption key={name} value={name}>{name}</SelectOption>)}</SelectGroup>}
-            {areas.secondary.length > 0 && <SelectGroup label="Area sekunder">{areas.secondary.map((name) => <SelectOption key={name} value={name}>{name}</SelectOption>)}</SelectGroup>}
+            {areas.primary.length > 0 && <SelectGroup label="Area utama">{areas.primary.map((name) => <SelectOption key={name} value={name} tone="granted">{name}</SelectOption>)}</SelectGroup>}
+            {areas.secondary.length > 0 && <SelectGroup label="Area sekunder">{areas.secondary.map((name) => <SelectOption key={name} value={name} tone="medium">{name}</SelectOption>)}</SelectGroup>}
           </SelectField>
           <button className="button" type="submit" disabled={searching || saving || !area || !term.trim()}>{searching ? "Sedang mencari…" : "Cari bisnis"}</button>
         </form> : <p>Tambahkan area penjualan di Pengaturan untuk mulai mencari.</p>)}
