@@ -1,4 +1,5 @@
 import { auth, isAllowedEmail, signIn, signOut } from "../auth";
+import { IconLogout } from "@tabler/icons-react";
 import CrmWorkspace from "./crm-workspace";
 
 export default async function Home() {
@@ -9,7 +10,7 @@ export default async function Home() {
     return <CrmWorkspace email={email} signOutControl={<form action={async () => {
       "use server";
       await signOut({ redirectTo: "/" });
-    }}><button type="submit">Keluar</button></form>} />;
+    }}><button type="submit" aria-label="Keluar" title="Keluar"><IconLogout size={16} aria-hidden="true" /><span>Keluar</span></button></form>} />;
   }
 
   return <main className="login-page">

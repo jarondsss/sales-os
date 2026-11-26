@@ -6,6 +6,29 @@ const tab = "PROSPEK_BISNIS";
 const headers = ["business_id", "saved_at", "business_name", "category", "area", "phone", "google_maps_url", "website", "search_term"];
 const timeout = 12_000;
 
+function verifyHeaders(current: string[] | undefined) {
+  if (!current || current.length !== headers.length || !headers.every((header, index) => current[index] === header)) throw new Error("Prospect sheet columns changed");
+}
+
+export async function readBusinessProspects(databaseId: string) {
+  const { client, spreadsheetUrl } = sheetsConnection(databaseId);
+  const { data } = await client.request<{ values?: string[][] }>({
+    url: `${spreadsheetUrl}/values/${encodeURIComponent(`${tab}!A1:I`)}`,
+    params: { valueRenderOption: "FORMATTED_VALUE" }, timeout,
+  });
+  const [header, ...rows] = data.values ?? [];
+  verifyHeaders(header);
+  return {
+    url: `https://docs.google.com/spreadsheets/d/${databaseId}/edit`,
+    prospects: rows.filter(([id, , name]) => id && name).reverse().map(([id, savedAt, name, category, area, phone, maps, , term]) => {
+      const mapsUrl = URL.parse(maps ?? "");
+      return { id, savedAt, name, category, area, phone, term, mapsUrl: mapsUrl?.origin === "https://www.google.com" && mapsUrl.pathname === "/maps/search/" ? mapsUrl.href : null };
+    }),
+  };
+}
+
+export type SavedBusinessProspects = Awaited<ReturnType<typeof readBusinessProspects>>;
+
 export function prospectDatabaseId() {
   const id = process.env.GOOGLE_PROSPECTS_SHEETS_ID?.trim();
   return id && /^[\w-]+$/.test(id) && id !== process.env.GOOGLE_SHEETS_ID?.trim() ? id : null;
@@ -54,8 +77,7 @@ export async function saveBusinessProspects(result: BusinessProspects, databaseI
     ranges.append("ranges", `${tab}!A1:I1`);
     ranges.append("ranges", `${tab}!A2:A`);
     const { data } = await client.request<{ valueRanges: { values?: string[][] }[] }>({ url: `${spreadsheetUrl}/values:batchGet?${ranges}`, timeout });
-    const current = data.valueRanges[0]?.values?.[0];
-    if (!current || current.length !== headers.length || !headers.every((header, index) => current[index] === header)) throw new Error("Prospect sheet columns changed");
+    verifyHeaders(data.valueRanges[0]?.values?.[0]);
 
     const existing = new Set((data.valueRanges[1]?.values ?? []).map((row) => row[0]));
     const savedAt = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().replace("Z", "+07:00");

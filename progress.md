@@ -124,7 +124,7 @@ Runner `gosom/google-maps-scraper` berjalan di Windows dengan Node.js 24.2+ dan 
 
 Untuk pakai dashboard, jalankan `npm run dev`, buka `http://127.0.0.1:3000`, masuk, lalu pilih **Cari bisnis**. Isi kata kunci dan pilih area dari Pengaturan. Dashboard lokal dan command terminal memakai runner yang sama. Pencarian tersedia di komputer tempat executable dipasang.
 
-Setelah review, klik **Simpan hasil ke database** untuk menyimpan kandidat yang tampil ke tab `PROSPEK_BISNIS`. Sheet ini ada di `02-Scraping` dan dikonfigurasi lewat `GOOGLE_PROSPECTS_SHEETS_ID`. Berikan akses Editor ke service account Sales OS. Penyimpanan ulang menghitung prospek yang sudah ada tanpa menambah baris untuk bisnis yang sama. [Sales OS - Prospek Bisnis](https://docs.google.com/spreadsheets/d/1MFhP0lUkkPrPpwD4sZhHE7D8_OptdBLQKlckTKANMJA/edit)
+Setelah review, klik **Simpan hasil ke database** untuk menyimpan kandidat yang tampil ke tab `PROSPEK_BISNIS`. Bagian **Prospek bisnis tersimpan** membaca daftar dari Sheet dan memperbaruinya setelah penyimpanan. Sheet ini ada di `02-Scraping` dan dikonfigurasi lewat `GOOGLE_PROSPECTS_SHEETS_ID`. Berikan akses Editor ke service account Sales OS. Penyimpanan ulang menghitung prospek yang sudah ada tanpa menambah baris untuk bisnis yang sama. [Sales OS - Prospek Bisnis](https://docs.google.com/spreadsheets/d/1MFhP0lUkkPrPpwD4sZhHE7D8_OptdBLQKlckTKANMJA/edit)
 
 ```powershell
 npm run scrape:business -- "grosir frozen food" "Ciputat"
@@ -168,6 +168,8 @@ Band awal **Hot 80–100**, **Warm 60–79**, **Potential 40–59**, dan **Cold 
 | Impor | Impor batch JSON inbound, lihat validasi per baris dan riwayat batch terakhir |
 | Pipeline | Buka kartu dari tahap saat ini dan pindahkan lewat kontrol di detail. Riwayat tahap tersimpan di `PIPELINE` |
 | Follow-up | Lihat tugas jatuh tempo, terjadwal, dan selesai. Catat komunikasi dan perubahan izin dari detail lead |
+| Cari bisnis | Cari lewat runner lokal, review nomor dan link Maps, simpan hasil, lalu buka kembali daftar prospek dari Google Sheets |
+| WhatsApp | Pilih prospek, buat draft dengan AI atau tulis manual, lalu buka WhatsApp Web untuk kirim manual. AI memakai nama usaha, kategori, dan area. Klik kanan link login atau chat lalu pilih **Open link in split view** di Chrome desktop untuk tampilan berdampingan. [Folder Flyer](https://drive.google.com/drive/folders/1Zt2gUJ-fgyJlEXvgEZ8tC9LNHh8x1acq) |
 | Pengaturan | Ubah target SPK, area utama, dan area sekunder di `SETTINGS` |
 
 Alur CRM utama **New → Contacted → Responded → Qualified → Credit Simulation → Appointment / Test Drive → Negotiation → SPK → Leasing Survey → Credit Approval → Delivery → After Sales → Referral**. Pengajuan kredit yang ditolak masuk `Review`. Setelah SPK aktif dibatalkan, lead bisa dinilai ulang atau ditutup sebagai `Lost` dengan alasan. Perubahan tahap dan tanggal tersimpan di `PIPELINE`.

@@ -1,8 +1,11 @@
 "use client";
 
-import { useId, type FormEvent, type ReactNode } from "react";
+import { Fragment, useState, type FormEvent, type ReactNode } from "react";
 import { canFollowUp, channels, nextStages, type CrmData, type Lead } from "../lib/crm-model";
 import LeadIntentForm from "./lead-intent-form";
+import { SelectField, SelectOption } from "./ui/select-field";
+import { ConfirmCancel, ConfirmDialog } from "./ui/alert-dialog";
+import { Button } from "./ui/dashboard";
 
 export const consentLabel = { unknown: "Belum diketahui", granted: "Diizinkan", declined: "Ditolak", opt_out: "Opt-out" };
 const channelLabel = { whatsapp: "WhatsApp", phone: "Telepon", email: "Email", in_person: "Tatap muka" };
@@ -14,29 +17,57 @@ export type Mutation = (action: string, fields: Record<string, unknown>) => Prom
 function ActionForm({ action, label, busy, mutate, children, fields, reset = false }: {
   action: string; label: string; busy: boolean; mutate: Mutation; children?: ReactNode; fields?: Record<string, string>; reset?: boolean;
 }) {
+  const [resetCount, setResetCount] = useState(0);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const saved = await mutate(action, { ...fields, ...Object.fromEntries(new FormData(form)) });
-    if (saved && reset) form.reset();
+    const values = Object.fromEntries(new FormData(form));
+    if (values.channel === "none") values.channel = "";
+    const saved = await mutate(action, { ...fields, ...values });
+    if (saved && reset) setResetCount((count) => count + 1);
   }
 
   return <form className="crm-form" onSubmit={submit}>
-    {children}
+    <Fragment key={resetCount}>{children}</Fragment>
     <button className="button" type="submit" disabled={busy}>{label}</button>
   </form>;
 }
 
 function ChannelField({ value }: { value: string }) {
-  const id = useId();
-  return <div className="crm-field"><label htmlFor={id}>Kanal</label><select id={id} name="channel" defaultValue={value}>
-    <option value="">Pilih kanal</option>
-    {channels.map((channel) => <option key={channel} value={channel}>{channelLabel[channel]}</option>)}
-  </select></div>;
+  return <SelectField label="Kanal" name="channel" defaultValue={channels.some((channel) => channel === value) ? value : "none"}>
+    <SelectOption value="none">Pilih kanal</SelectOption>
+    {channels.map((channel) => <SelectOption key={channel} value={channel}>{channelLabel[channel]}</SelectOption>)}
+  </SelectField>;
 }
 
 function DateField({ label, today, min, future = false }: { label: string; today: string; min?: string; future?: boolean }) {
   return <label>{label}<input name="date" type="date" defaultValue={today} min={min} max={future ? undefined : today} required /></label>;
+}
+
+function CancelSpk({ leadName, today, min, mutate, busy }: { leadName: string; today: string; min: string; mutate: Mutation; busy: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    setError("");
+    const values = Object.fromEntries(new FormData(event.currentTarget));
+    if (await mutate("cancel_spk", values)) setOpen(false);
+    else setError("Pembatalan belum terkonfirmasi. Periksa isian dan coba lagi.");
+  }
+
+  return <ConfirmDialog open={open} onOpenChange={(value) => { if (!busy) { setOpen(value); setError(""); } }} trigger="Batalkan SPK" title="Batalkan SPK?" description={`SPK aktif untuk ${leadName} akan dicatat sebagai dibatalkan.`} busy={busy}>
+    <form className="alert-dialog-form" onSubmit={submit}>
+      <DateField label="Tanggal pembatalan" today={today} min={min} />
+      <label>Alasan batal<input name="reason" required maxLength={240} /></label>
+      {error && <p className="notice" role="alert">{error}</p>}
+      <div className="alert-dialog-actions">
+        <ConfirmCancel disabled={busy} />
+        <Button type="submit" className="danger-action" disabled={busy}>{busy ? "Menyimpan…" : "Ya, batalkan SPK"}</Button>
+      </div>
+    </form>
+  </ConfirmDialog>;
 }
 
 export default function CrmLead({ lead, data, busy, mutate, message }: { lead: Lead; data: CrmData; busy: boolean; mutate: Mutation; message: string }) {
@@ -62,20 +93,20 @@ export default function CrmLead({ lead, data, busy, mutate, message }: { lead: L
     <section className="detail-section" aria-labelledby="pipeline-detail-title">
       <h3 id="pipeline-detail-title">Tahap dan SPK</h3>
       {moves.length > 0 && <ActionForm key={lead.stage} action="advance" label="Pindahkan tahap" {...writable} reset>
-        <label>Tahap berikutnya<select name="stage" required>
-          {moves.map((stage) => <option key={stage}>{stage}</option>)}
-        </select></label>
+        <SelectField label="Tahap berikutnya" name="stage" defaultValue={moves[0]} required>
+          {moves.map((stage) => <SelectOption key={stage} value={stage}>{stage}</SelectOption>)}
+        </SelectField>
         <label>Alasan perpindahan<input name="reason" maxLength={240} /></label>
       </ActionForm>}
       {activeOrders.length > 1 && <p className="notice">Ada lebih dari satu SPK aktif. Cocokkan datanya di Sheets.</p>}
       {lead.stage === "Negotiation" && activeOrders.length === 0 && <ActionForm action="spk" label="Catat SPK" {...writable}>
         <DateField label="Tanggal tanda tangan" today={data.today} />
-        <label>Metode pembayaran<select name="payment" defaultValue="" required><option value="">Pilih metode</option><option value="credit">Kredit</option><option value="cash">Tunai</option></select></label>
+        <SelectField label="Metode pembayaran" name="payment" placeholder="Pilih metode" required><SelectOption value="credit">Kredit</SelectOption><SelectOption value="cash">Tunai</SelectOption></SelectField>
         <label>Catatan SPK<input name="notes" maxLength={300} /></label>
       </ActionForm>}
       {order && lead.stage === "Leasing Survey" && order.leasing === "pending" && <ActionForm action="leasing" label="Simpan keputusan leasing" {...writable}>
         <DateField label="Tanggal keputusan" today={data.today} min={order.signed} />
-        <label>Keputusan leasing<select name="status" required><option value="approved">Disetujui</option><option value="rejected">Ditolak</option></select></label>
+        <SelectField label="Keputusan leasing" name="status" defaultValue="approved" required><SelectOption value="approved">Disetujui</SelectOption><SelectOption value="rejected">Ditolak</SelectOption></SelectField>
         <label>Alasan keputusan<input name="reason" maxLength={240} /></label>
       </ActionForm>}
       {readyForDelivery && <ActionForm action="delivery" label="Catat delivery" {...writable}>
@@ -88,10 +119,7 @@ export default function CrmLead({ lead, data, busy, mutate, message }: { lead: L
           {item.notes && <small>{item.notes}</small>}
         </li>)}
       </ul>}
-      {order && !order.delivered && <details><summary>Batalkan SPK</summary><ActionForm action="cancel_spk" label="Batalkan SPK" {...writable}>
-        <DateField label="Tanggal pembatalan" today={data.today} min={order.decision || order.signed} />
-        <label>Alasan batal<input name="reason" required maxLength={240} /></label>
-      </ActionForm></details>}
+      {order && !order.delivered && <CancelSpk leadName={lead.name || lead.id} today={data.today} min={order.decision || order.signed} {...writable} />}
       <details><summary>Riwayat tahap ({events.length})</summary>
         {events.length === 0 ? <p className="muted">Belum ada perpindahan tahap.</p> : <ul className="activity-list">
           {events.map((event) => <li key={event.id}><strong>{event.from} → {event.to}</strong><span>{event.time.slice(0, 16).replace("T", " ")}</span>{event.reason && <small>{event.reason}</small>}</li>)}
@@ -103,9 +131,9 @@ export default function CrmLead({ lead, data, busy, mutate, message }: { lead: L
       <summary>Izin kontak · {consentLabel[lead.consent]}</summary>
       {lead.evidence && <p className="muted">{lead.evidence} · {lead.consentAt.slice(0, 10)}</p>}
       <ActionForm key={lead.consentAt} action="consent" label="Simpan izin kontak" {...writable}>
-        <label>Status izin<select name="status" defaultValue={lead.consent}>
-          {Object.entries(consentLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select></label>
+        <SelectField label="Status izin" name="status" defaultValue={lead.consent}>
+          {Object.entries(consentLabel).map(([value, label]) => <SelectOption key={value} value={value}>{label}</SelectOption>)}
+        </SelectField>
         <ChannelField value={lead.channel} />
         <label>Bukti atau alasan izin<input name="evidence" maxLength={500} defaultValue={lead.evidence} /></label>
       </ActionForm>
@@ -122,7 +150,7 @@ export default function CrmLead({ lead, data, busy, mutate, message }: { lead: L
         <strong>{task.title}</strong><span>{task.date} · {taskLabel[task.status] ?? task.status}</span>
         {task.outcome && <small>{task.outcome}</small>}
         {task.status === "open" && <ActionForm action="finish_task" label="Tutup tugas" fields={{ taskId: task.id }} {...writable}>
-          <label>Status penutupan<select name="status" defaultValue={followUp ? "done" : "canceled"}>{followUp && <option value="done">Selesai</option>}<option value="canceled">Dibatalkan</option></select></label>
+          <SelectField key={String(followUp)} label="Status penutupan" name="status" defaultValue={followUp ? "done" : "canceled"}>{followUp && <SelectOption value="done">Selesai</SelectOption>}<SelectOption value="canceled">Dibatalkan</SelectOption></SelectField>
           <label>Hasil tugas<input name="outcome" maxLength={160} required /></label>
         </ActionForm>}
       </li>)}</ul>
@@ -130,7 +158,7 @@ export default function CrmLead({ lead, data, busy, mutate, message }: { lead: L
 
     <details className="detail-section"><summary>Riwayat kontak ({contacts.length})</summary>
       <ActionForm action="contact" label="Catat kontak" {...writable} reset>
-        <label>Arah kontak<select name="direction" defaultValue="inbound"><option value="inbound">Inbound</option>{followUp && <option value="outbound">Outbound</option>}</select></label>
+        <SelectField key={String(followUp)} label="Arah kontak" name="direction" defaultValue="inbound"><SelectOption value="inbound">Inbound</SelectOption>{followUp && <SelectOption value="outbound">Outbound</SelectOption>}</SelectField>
         <ChannelField value={lead.channel} />
         <label>Hasil kontak<input name="outcome" required maxLength={160} /></label>
         <label>Catatan kontak<input name="notes" maxLength={500} /></label>

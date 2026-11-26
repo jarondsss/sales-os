@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { BusinessProspects } from "../lib/business-prospects";
 import type { SalesAreas } from "../lib/sales-areas";
+import SavedBusinessProspectsList from "./saved-business-prospects";
+import { SelectField, SelectGroup, SelectOption } from "./ui/select-field";
 
 const endpoint = "/api/business-prospects";
 
-export default function BusinessProspectsForm({ active }: { active: boolean }) {
+export default function BusinessProspectsForm({ active, onDraft }: { active: boolean; onDraft: (id: string) => void }) {
   const [areas, setAreas] = useState<SalesAreas | null>(null);
   const [area, setArea] = useState("");
   const [term, setTerm] = useState("");
@@ -21,6 +23,7 @@ export default function BusinessProspectsForm({ active }: { active: boolean }) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [saved, setSaved] = useState<{ saved: number; duplicate: number; url: string } | null>(null);
+  const [savedRevision, setSavedRevision] = useState(0);
 
   useEffect(() => {
     if (!active) return;
@@ -86,6 +89,7 @@ export default function BusinessProspectsForm({ active }: { active: boolean }) {
       const data = await response.json();
       if (!response.ok) { setSaveError(data.error ?? "Hasil belum bisa disimpan."); return; }
       setSaved(data);
+      setSavedRevision((value) => value + 1);
     } catch {
       setSaveError("Penyimpanan belum terkonfirmasi. Coba simpan ulang hasil yang sama.");
     } finally {
@@ -102,11 +106,10 @@ export default function BusinessProspectsForm({ active }: { active: boolean }) {
         {loadError && <p className="notice" role="alert">{loadError} <button type="button" className="text-button" onClick={() => setReload((value) => value + 1)}>Coba lagi</button></p>}
         {!loading && !loadError && areas && (areas.primary.length || areas.secondary.length ? <form className="crm-form" onSubmit={search}>
           <label className="crm-field">Kata kunci<input type="search" value={term} required maxLength={100} placeholder="Contoh: grosir frozen food" disabled={searching} onChange={(event) => setTerm(event.target.value)} /></label>
-          <label className="crm-field">Area penjualan<select required value={area} disabled={searching} onChange={(event) => setArea(event.target.value)}>
-            <option value="">Pilih area</option>
-            {areas.primary.length > 0 && <optgroup label="Area utama">{areas.primary.map((name) => <option key={name}>{name}</option>)}</optgroup>}
-            {areas.secondary.length > 0 && <optgroup label="Area sekunder">{areas.secondary.map((name) => <option key={name}>{name}</option>)}</optgroup>}
-          </select></label>
+          <SelectField label="Area penjualan" placeholder="Pilih area" required value={area} disabled={searching} onValueChange={setArea}>
+            {areas.primary.length > 0 && <SelectGroup label="Area utama">{areas.primary.map((name) => <SelectOption key={name} value={name}>{name}</SelectOption>)}</SelectGroup>}
+            {areas.secondary.length > 0 && <SelectGroup label="Area sekunder">{areas.secondary.map((name) => <SelectOption key={name} value={name}>{name}</SelectOption>)}</SelectGroup>}
+          </SelectField>
           <button className="button" type="submit" disabled={searching || saving || !area || !term.trim()}>{searching ? "Sedang mencari…" : "Cari bisnis"}</button>
         </form> : <p>Tambahkan area penjualan di Pengaturan untuk mulai mencari.</p>)}
       </section>
@@ -131,5 +134,6 @@ export default function BusinessProspectsForm({ active }: { active: boolean }) {
         </>)}
       </section>
     </div>
+    <SavedBusinessProspectsList active={active} revision={savedRevision} onDraft={onDraft} />
   </>;
 }

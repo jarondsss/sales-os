@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { evidenceLevels, factors, parseEvidence, type EvidenceInputs, type Intent, type scoreLead } from "../lib/lead-score";
 import type { Classification, ReviewReason, Signal } from "../lib/openrouter-intent";
+import { SelectField, SelectOption } from "./ui/select-field";
 
 type Assessment = { classification: Classification; signals: Signal[]; scoring: ReturnType<typeof scoreLead>; evidence: EvidenceInputs };
 
@@ -65,27 +66,21 @@ export default function LeadIntentForm({ onSave, saving = false }: { onSave?: (i
   return (
     <section aria-labelledby="lead-intent-heading">
       <h2 id="lead-intent-heading">Uji intent dan scoring</h2>
-      <form onSubmit={assess}>
+      <form className="intent-form" onSubmit={assess}>
         <p>
           <label htmlFor="intent-note">Catatan minat</label><br />
           <textarea id="intent-note" name="note" aria-describedby="intent-note-help" rows={3} maxLength={800}
             placeholder="Contoh: Saya mau jadwal test drive." style={{ width: "100%", boxSizing: "border-box" }} />
           <span id="intent-note-help">OpenRouter hanya menerima label sinyal. Untuk deployment uji, pakai catatan dummy.</span>
         </p>
-        <p>
-          <label htmlFor="manual-intent">Intent manual</label><br />
-          <select id="manual-intent" name="manualIntent" defaultValue="unknown">
-            <option value="unknown">Gunakan klasifikasi AI</option>
-            {(["high", "medium", "low"] as const).map((level) => <option key={level} value={level}>{intentLabels[level]}</option>)}
-          </select>
-        </p>
+        <SelectField label="Intent manual" name="manualIntent" defaultValue="unknown">
+          <SelectOption value="unknown">Gunakan klasifikasi AI</SelectOption>
+          {(["high", "medium", "low"] as const).map((level) => <SelectOption key={level} value={level}>{intentLabels[level]}</SelectOption>)}
+        </SelectField>
         {factors.map(({ key, title, labels }) => (
-          <p key={key}>
-            <label htmlFor={`evidence-${key}`}>{title}</label><br />
-            <select id={`evidence-${key}`} name={key} defaultValue="unknown" style={{ maxWidth: "100%" }}>
-              {evidenceLevels.map((level, index) => <option key={level} value={level}>{labels[index]}</option>)}
-            </select>
-          </p>
+          <SelectField key={key} label={title} name={key} defaultValue="unknown">
+            {evidenceLevels.map((level, index) => <SelectOption key={level} value={level}>{labels[index]}</SelectOption>)}
+          </SelectField>
         ))}
         <button type="submit" disabled={busy || saving}>Hitung penilaian</button>
       </form>

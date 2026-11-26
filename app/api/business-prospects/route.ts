@@ -1,6 +1,6 @@
 import { accessError, json, jsonWriteError } from "../../../lib/api-access";
 import { BusinessSearchError, runnerInstalled, searchBusinesses } from "../../../lib/business-prospects";
-import { prospectDatabaseId, saveBusinessProspects, signBusinessProspects, verifiedBusinessProspects } from "../../../lib/business-prospect-db";
+import { prospectDatabaseId, readBusinessProspects, saveBusinessProspects, signBusinessProspects, verifiedBusinessProspects } from "../../../lib/business-prospect-db";
 import { getSalesAreas } from "../../../lib/sales-areas";
 
 export const runtime = "nodejs";
@@ -17,8 +17,16 @@ function runnerError(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const denied = (await accessError()) ?? runnerError(request);
+  const denied = await accessError();
   if (denied) return denied;
+  if (new URL(request.url).searchParams.get("view") === "saved") {
+    const databaseId = prospectDatabaseId();
+    if (!databaseId) return json({ error: "Database prospek belum dikonfigurasi." }, 503);
+    try { return json(await readBusinessProspects(databaseId)); }
+    catch { return json({ error: "Daftar prospek belum bisa dimuat. Coba lagi." }, 502); }
+  }
+  const unavailable = runnerError(request);
+  if (unavailable) return unavailable;
   try { return json(await getSalesAreas()); }
   catch { return json({ error: "Area penjualan belum bisa dimuat. Coba lagi." }, 502); }
 }
