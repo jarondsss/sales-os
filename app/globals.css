@@ -196,6 +196,28 @@ li, small, .lead-id, .notice, .crm-message { overflow-wrap: anywhere; }
 .login-page { max-width: 32rem; margin-inline: auto; padding: clamp(1rem, 10vw, 5rem) 1rem; }
 .login-page h1 { margin-bottom: 1.25rem; }
 
+.wa-header { align-items: flex-start; gap: 1rem; margin-bottom: 1.25rem; }
+.wa-header-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.wa-action-link { min-height: 44px; border: 1px solid var(--line); border-radius: 7px; padding: .52rem .8rem; background: var(--surface); text-decoration: none; }
+.wa-composer { display: grid; gap: 1rem; max-width: 47.5rem; }
+.wa-composer p { margin-block: 0; }
+.wa-editor-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .35rem .6rem; }
+.wa-composer textarea { resize: vertical; }
+.wa-empty { display: grid; gap: .75rem; justify-items: start; }
+.wa-picker { position: relative; }
+.wa-picker input { width: 100%; padding-inline-end: 2.25rem; }
+.wa-picker > svg { position: absolute; inset: 14px .75rem auto auto; pointer-events: none; color: var(--muted); }
+.wa-picker-popup { position: absolute; z-index: 3; inset: calc(100% + .35rem) 0 auto; padding: .25rem; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); box-shadow: 0 5px 16px #00000018; }
+.wa-picker-popup ul { max-height: min(15rem, 40dvh); overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.wa-picker-popup p { padding: .5rem .65rem; font-size: .875rem; }
+.wa-picker-popup li { display: grid; min-height: 44px; padding: .35rem .65rem; border-radius: 4px; cursor: pointer; }
+.wa-picker-popup li:hover, .wa-picker-popup li[aria-selected="true"] { background: var(--subtle); }
+.wa-picker-popup li[data-active="true"] { background: var(--subtle); outline: 2px solid var(--focus); outline-offset: -2px; }
+.wa-selected-meta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 .5rem; }
+.wa-selected-meta button, .wa-hint { font-size: .85rem; }
+.wa-card-foot { display: flex; justify-content: flex-end; padding-top: .85rem; border-top: 1px solid var(--line); }
+.wa-send-cta { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 44px; padding-inline: 1rem; }
+
 @media (prefers-reduced-motion: no-preference) and (min-width: 701px) {
   .workspace { transition: grid-template-columns .18s ease-out; }
 }
@@ -230,6 +252,7 @@ li, small, .lead-id, .notice, .crm-message { overflow-wrap: anywhere; }
   .account { grid-template-columns: auto minmax(0, 1fr) auto; margin-top: 0; padding: .15rem .15rem 0; }
   .account form { grid-column: 3; }
   .lead-layout, .report-grid { grid-template-columns: 1fr; }
+  .wa-send-cta { width: 100%; }
   .report-header > label { width: 100%; }
 }
 @media (max-width: 420px) {

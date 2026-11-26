@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { IconChevronDown, IconExternalLink, IconFolder, IconPencil } from "@tabler/icons-react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { SavedBusinessProspects } from "../lib/business-prospect-db";
-import { SelectField, SelectOption } from "./ui/select-field";
 
 const flyerFolder = "https://drive.google.com/drive/folders/1Zt2gUJ-fgyJlEXvgEZ8tC9LNHh8x1acq";
 const whatsappWeb = "https://web.whatsapp.com";
@@ -14,10 +14,13 @@ export default function WhatsAppOutreach({ initialId, openBusiness }: { initialI
   const [message, setMessage] = useState("");
   const [flyer, setFlyer] = useState("");
   const [query, setQuery] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const [generating, setGenerating] = useState(false);
   const [draftStatus, setDraftStatus] = useState("");
+  const pickerRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -41,70 +44,184 @@ export default function WhatsAppOutreach({ initialId, openBusiness }: { initialI
 
   const selected = prospects?.find((prospect) => prospect.id === selectedId);
   const search = query.trim().toLowerCase();
-  const visible = prospects?.filter((prospect) => prospect.id === selectedId || [prospect.name, prospect.area, prospect.phone].some((value) => value?.toLowerCase().includes(search))) ?? [];
+  const visible = prospects?.filter((prospect) => [prospect.name, prospect.area, prospect.phone].some((value) => value?.toLowerCase().includes(search))
+    || (search.startsWith("08") && `0${prospect.phone.slice(3)}`.includes(search))) ?? [];
+  const activeOption = pickerOpen && visible[activeIndex] ? `wa-option-${activeIndex}` : undefined;
   const flyerUrl = URL.parse(flyer.trim());
   const usableFlyer = flyerUrl?.protocol === "https:" && !flyerUrl.username && !flyerUrl.password ? flyerUrl.href : "";
   const draft = message.trim() && [message.trim(), usableFlyer].filter(Boolean).join("\n\n");
   const chat = selected && draft && (!flyer.trim() || usableFlyer) ? `${whatsappWeb}/send?${new URLSearchParams({ phone: selected.phone.slice(1), text: draft })}` : "";
 
+  useEffect(() => {
+    if (activeOption) document.getElementById(activeOption)?.scrollIntoView({ block: "nearest" });
+  }, [activeOption]);
+
+  function closePicker() {
+    setPickerOpen(false);
+    setQuery("");
+    setActiveIndex(-1);
+  }
+
+  function pickRecipient(id: string) {
+    closePicker();
+    if (id === selectedId) return;
+    setSelectedId(id);
+    setMessage("");
+    setDraftStatus("");
+  }
+
+  function handlePickerKey(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!visible.length) return;
+      setPickerOpen(true);
+      setActiveIndex(event.key === "ArrowDown"
+        ? Math.min(activeIndex + 1, visible.length - 1)
+        : activeIndex < 0 ? visible.length - 1 : Math.max(activeIndex - 1, 0));
+    } else if (pickerOpen && event.key === "Enter" && visible[activeIndex]) {
+      event.preventDefault();
+      pickRecipient(visible[activeIndex].id);
+    } else if (pickerOpen && event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closePicker();
+    }
+  }
+
   async function generateDraft() {
     if (!selected || generating) return;
     setGenerating(true);
-    setDraftStatus("AI lagi menyiapkan draft…");
+    setDraftStatus("AI lagi menyiapkan draf…");
     try {
       const response = await fetch("/api/whatsapp-draft", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: selected.id }),
       });
       const data = await response.json();
-      if (!response.ok) { setDraftStatus(data.error ?? "Draft belum bisa dibuat."); return; }
+      if (!response.ok) { setDraftStatus(data.error ?? "Draf belum bisa dibuat."); return; }
       setMessage(data.draft);
-      setDraftStatus("Draft AI siap dicek dan diedit.");
+      setDraftStatus("Draf AI siap dicek dan diedit.");
     } catch {
-      setDraftStatus("Draft belum bisa dibuat. Coba lagi atau tulis pesan manual.");
+      setDraftStatus("Draf belum bisa dibuat. Coba lagi atau tulis pesan manual.");
     } finally {
       setGenerating(false);
     }
   }
 
   return <>
-    <div className="section-heading">
-      <div><h1>WhatsApp</h1><p className="muted">Di Chrome desktop, klik kanan link login atau chat lalu pilih <strong>Open link in split view</strong> untuk buka berdampingan.</p></div>
-      <a href={`${whatsappWeb}/`} referrerPolicy="no-referrer">Login WhatsApp Web</a>
-      <a href={flyerFolder} target="_blank" rel="noopener noreferrer">Buka folder flyer</a>
+    <div className="section-heading wa-header">
+      <div>
+        <h1>WhatsApp</h1>
+        <p className="muted">Di Chrome desktop, klik kanan link login atau chat lalu pilih <strong>Open link in split view</strong> untuk buka berdampingan.</p>
+      </div>
+      <div className="wa-header-actions">
+        <a className="wa-action-link" data-slot="button" data-variant="outline" href={`${whatsappWeb}/`} referrerPolicy="no-referrer">
+          <IconExternalLink size={16} aria-hidden="true" />
+          <span>Login WhatsApp Web</span>
+        </a>
+        <a className="wa-action-link" data-slot="button" data-variant="outline" href={flyerFolder} target="_blank" rel="noopener noreferrer">
+          <IconFolder size={16} aria-hidden="true" />
+          <span>Buka folder flyer</span>
+        </a>
+      </div>
     </div>
-    <div className="report-grid">
-      <section className="surface" aria-labelledby="wa-recipient">
-        <h2 id="wa-recipient">Pilih prospek</h2>
+    <section className="surface wa-composer" aria-label="Pesan WhatsApp">
+      <div className="crm-field">
+        {prospects?.length ? <label htmlFor="wa-recipient">Penerima</label> : <h2>Penerima</h2>}
         {error ? <p className="notice" role="alert">{error} <button type="button" className="text-button" onClick={() => { setError(""); setRetry((value) => value + 1); }}>Coba lagi</button></p>
-          : !prospects ? <p role="status">Memuat prospek tersimpan…</p>
-          : prospects.length === 0 ? <p>Belum ada prospek tersimpan dengan nomor HP.</p>
-          : <>
-            <label className="crm-field">Cari nama, area, atau nomor<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-            <SelectField label="Penerima" placeholder={visible.length ? "Pilih penerima" : "Tidak ada yang cocok"} value={selected ? selectedId : ""} disabled={generating || !visible.length} onValueChange={(value) => { setSelectedId(value === "none" ? "" : value); setMessage(""); setDraftStatus(""); }}>
-              {selected && <SelectOption value="none">Kosongkan penerima</SelectOption>}
-              {visible.map((prospect) => <SelectOption key={prospect.id} value={prospect.id}>{[prospect.name, prospect.area].filter(Boolean).join(" · ")}</SelectOption>)}
-            </SelectField>
-            {selected && <p className="muted">Nomor di listing {selected.phone}</p>}
-          </>}
-      </section>
-      <section className="surface" aria-labelledby="wa-draft">
-        <h2 id="wa-draft">Draft pesan</h2>
-        <div className="crm-field">
-          {prospects?.length === 0 ? <div>
-            <p>Simpan hasil pencarian dulu supaya AI punya prospek untuk menyusun pesan.</p>
+          : !prospects ? <p className="muted" role="status">Memuat prospek tersimpan…</p>
+          : prospects.length === 0 ? <div className="wa-empty">
+            <p className="muted">Belum ada prospek tersimpan dengan nomor HP.</p>
             <button type="button" className="button" onClick={openBusiness}>Buka Cari bisnis</button>
-          </div> : <div>
-            <button type="button" className="text-button" aria-describedby={!selected && prospects?.length ? "wa-pick-first" : undefined} disabled={!selected || generating} onClick={() => { void generateDraft(); }}>{message.trim() ? "Buat ulang draft dengan AI" : "Buat draft dengan AI"}</button>
-            {!selected && !!prospects?.length && <p className="muted" id="wa-pick-first">Pilih penerima untuk mengaktifkan draft AI.</p>}
-          </div>}
-          {draftStatus && <p role="status">{draftStatus}</p>}
-          <div className="crm-field"><label htmlFor="wa-message">Pesan</label><textarea id="wa-message" rows={6} maxLength={2000} value={message} readOnly={generating} onChange={(event) => setMessage(event.target.value)} /></div>
-          <label className="crm-field">Link flyer (opsional)<input type="url" maxLength={1000} value={flyer} onChange={(event) => setFlyer(event.target.value)} aria-invalid={!!flyer.trim() && !usableFlyer} /></label>
-          {flyer.trim() && !usableFlyer && <p role="status">Pakai link flyer yang diawali `https://`.</p>}
+          </div>
+          : <>
+            <div className="wa-picker">
+              <input
+                id="wa-recipient"
+                ref={pickerRef}
+                type="text"
+                role="combobox"
+                autoComplete="off"
+                aria-autocomplete="list"
+                aria-expanded={pickerOpen}
+                aria-controls={pickerOpen ? "wa-recipients" : undefined}
+                aria-activedescendant={activeOption}
+                aria-describedby={selected ? "wa-recipient-phone" : undefined}
+                placeholder="Cari nama, area, atau nomor HP"
+                value={pickerOpen ? query : selected?.name ?? ""}
+                disabled={generating}
+                onFocus={() => setPickerOpen(true)}
+                onClick={() => setPickerOpen(true)}
+                onBlur={closePicker}
+                onChange={(event) => { setPickerOpen(true); setQuery(event.target.value); setActiveIndex(-1); }}
+                onKeyDown={handlePickerKey}
+              />
+              <IconChevronDown size={16} aria-hidden="true" />
+              {pickerOpen && <div className="wa-picker-popup">
+                <ul id="wa-recipients" role="listbox" aria-label="Prospek tersimpan">
+                  {visible.map((prospect, index) => (
+                    <li
+                      key={prospect.id}
+                      id={`wa-option-${index}`}
+                      role="option"
+                      aria-selected={prospect.id === selectedId}
+                      data-active={index === activeIndex}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => pickRecipient(prospect.id)}
+                    >
+                      <strong>{prospect.name}</strong>
+                      <small className="muted">{[prospect.area, prospect.phone].filter(Boolean).join(" · ")}</small>
+                    </li>
+                  ))}
+                </ul>
+                {visible.length === 0 && <p className="muted" role="status">Tidak ada prospek yang cocok.</p>}
+              </div>}
+            </div>
+            {selected && <div className="wa-selected-meta">
+              <small className="muted" id="wa-recipient-phone">{[selected.area, selected.phone].filter(Boolean).join(" · ")}</small>
+              <button type="button" className="text-button" disabled={generating} onClick={() => { pickRecipient(""); pickerRef.current?.focus(); }}>Kosongkan penerima</button>
+            </div>}
+          </>}
+      </div>
+      {prospects?.length !== 0 && <>
+        <div className="crm-field">
+          <div className="wa-editor-head">
+            <label htmlFor="wa-message">Pesan</label>
+            <button
+              type="button"
+              data-slot="button"
+              data-variant="outline"
+              aria-describedby={!selected && prospects?.length ? "wa-pick-first" : undefined}
+              disabled={!selected || generating}
+              onClick={() => { void generateDraft(); }}
+            >
+              <IconPencil size={16} aria-hidden="true" />
+              <span>{message.trim() ? "Buat ulang draf dengan AI" : "Buat draf dengan AI"}</span>
+            </button>
+          </div>
+          <textarea id="wa-message" rows={7} maxLength={2000} placeholder="Tulis pesan outreach…" value={message} readOnly={generating} onChange={(event) => setMessage(event.target.value)} />
+          {!selected && !!prospects?.length && <p className="muted wa-hint" id="wa-pick-first">Pilih penerima untuk membuat draf AI.</p>}
+          {draftStatus && <p className="wa-hint" role="status">{draftStatus}</p>}
         </div>
-        <p className="muted">WhatsApp Web terbuka di tab ini. Pakai tombol kembali untuk balik ke Sales OS.</p>
-        {chat && !generating ? <a className="button button-link" href={chat} referrerPolicy="no-referrer">Buka WhatsApp Web</a> : <button className="button" type="button" disabled>Buka WhatsApp Web</button>}
-      </section>
-    </div>
+        <label className="crm-field">
+          Link flyer (opsional)
+          <input type="url" maxLength={1000} placeholder="https://drive.google.com/..." value={flyer} onChange={(event) => setFlyer(event.target.value)} aria-invalid={!!flyer.trim() && !usableFlyer} />
+        </label>
+        {flyer.trim() && !usableFlyer && <p className="select-error" role="status">Pakai link flyer yang diawali https://.</p>}
+        <div className="wa-card-foot">
+          {chat && !generating ? (
+            <a className="button button-link wa-send-cta" href={chat} referrerPolicy="no-referrer">
+              <IconExternalLink size={16} aria-hidden="true" />
+              <span>Buka WhatsApp Web</span>
+            </a>
+          ) : (
+            <button className="button wa-send-cta" type="button" disabled>
+              <IconExternalLink size={16} aria-hidden="true" />
+              <span>Buka WhatsApp Web</span>
+            </button>
+          )}
+        </div>
+      </>}
+    </section>
   </>;
 }
