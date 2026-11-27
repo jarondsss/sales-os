@@ -2,12 +2,21 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import type { SalesAreas } from "../lib/sales-areas";
+import { IconX } from "@tabler/icons-react";
+import { areaLabel, districtCode, districtCodes, jabodetabek } from "../lib/sales-references";
+import { SelectField, SelectGroup, SelectOption } from "./ui/select-field";
 
 const endpoint = "/api/settings/sales-areas";
-const textFields = (areas: SalesAreas) => ({ primary: areas.primary.join("\n"), secondary: areas.secondary.join("\n") });
+
+function Picked({ names, disabled, onRemove }: { names: string[]; disabled: boolean; onRemove: (name: string) => void }) {
+  return names.length > 0 && <div className="area-chips">{names.map((name) => <span key={name} className="filter-chip">
+    <span className="filter-chip-key">{areaLabel(name)}</span>
+    <button type="button" className="filter-chip-remove" aria-label={`Hapus ${areaLabel(name)}`} disabled={disabled} onClick={() => onRemove(name)}><IconX size={14} aria-hidden="true" /></button>
+  </span>)}</div>;
+}
 
 export default function SalesAreaForm({ onSaved }: { onSaved?: () => void }) {
-  const [draft, setDraft] = useState<ReturnType<typeof textFields> | null>(null);
+  const [draft, setDraft] = useState<SalesAreas | null>(null);
   const [message, setMessage] = useState("Memuat area penjualan…");
   const [saving, setSaving] = useState(false);
 
@@ -18,7 +27,7 @@ export default function SalesAreaForm({ onSaved }: { onSaved?: () => void }) {
         const response = await fetch(endpoint, { signal: controller.signal });
         const data = await response.json();
         if (!response.ok) throw new Error();
-        setDraft(textFields(data));
+        setDraft(data);
         setMessage("");
       } catch {
         if (!controller.signal.aborted) setMessage("Area penjualan belum bisa dimuat. Muat ulang halaman untuk mencoba lagi.");
@@ -28,23 +37,29 @@ export default function SalesAreaForm({ onSaved }: { onSaved?: () => void }) {
     return () => controller.abort();
   }, []);
 
+  const toggle = (field: keyof SalesAreas, name: string) => draft && setDraft({
+    ...draft, [field]: draft[field].includes(name) ? draft[field].filter((area) => area !== name) : [...draft[field], name],
+  });
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft || saving) return;
     setSaving(true);
     setMessage("Menyimpan area…");
     try {
-      const split = (value: string) => value.split(/[,\r\n]+/).filter((area) => area.trim());
+      const visible = new Set(draft.primary.flatMap((city) => (jabodetabek[city] ?? []).map((name) => districtCode(city, name))));
+      const primary = draft.primary.filter((city) => jabodetabek[city]);
+      const secondary = draft.secondary.filter((area) => visible.has(area));
       const response = await fetch(endpoint, {
         method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ primary: split(draft.primary), secondary: split(draft.secondary) }),
+        body: JSON.stringify({ primary, secondary }),
       });
       const data = await response.json();
       if (!response.ok) {
         setMessage(data.error ?? "Area penjualan belum bisa disimpan.");
         return;
       }
-      setDraft(textFields(data));
+      setDraft(data);
       setMessage("Area penjualan tersimpan.");
       onSaved?.();
     } catch {
@@ -54,13 +69,25 @@ export default function SalesAreaForm({ onSaved }: { onSaved?: () => void }) {
     }
   }
 
+  const cities = draft?.primary.filter((city) => jabodetabek[city]) ?? [];
+  const others = draft ? [...draft.primary, ...draft.secondary].filter((area) => !jabodetabek[area] && !districtCodes.has(area)) : [];
+
   return <section aria-labelledby="sales-areas-heading">
     <h2 id="sales-areas-heading">Area penjualan</h2>
     {draft && <>
-      <p className="muted">Satu area per baris. Daftar ini jadi filter wilayah saat scraping diaktifkan.</p>
+      <p className="muted">Pilih kota/kabupaten Jabodetabek sebagai area utama, lalu kecamatannya sebagai area sekunder.</p>
       <form className="crm-form" onSubmit={save}>
-        <div className="crm-field"><label htmlFor="sales-area-primary">Area utama</label><textarea id="sales-area-primary" name="primary" rows={4} maxLength={8000} value={draft.primary} readOnly={saving} onChange={(event) => setDraft({ ...draft, primary: event.target.value })} /></div>
-        <div className="crm-field"><label htmlFor="sales-area-secondary">Area sekunder</label><textarea id="sales-area-secondary" name="secondary" rows={4} maxLength={8000} value={draft.secondary} readOnly={saving} onChange={(event) => setDraft({ ...draft, secondary: event.target.value })} /></div>
+        <SelectField label="Area utama" placeholder="Tambah kota/kabupaten" value="" disabled={saving} onValueChange={(name) => toggle("primary", name)}>
+          {Object.keys(jabodetabek).filter((city) => !draft.primary.includes(city)).map((city) => <SelectOption key={city} value={city}>{city}</SelectOption>)}
+        </SelectField>
+        <Picked names={cities} disabled={saving} onRemove={(name) => toggle("primary", name)} />
+        <SelectField label="Area sekunder" placeholder={cities.length ? "Tambah kecamatan" : "Pilih area utama dulu"} value="" disabled={saving || !cities.length} onValueChange={(name) => toggle("secondary", name)}>
+          {cities.map((city) => <SelectGroup key={city} label={city}>
+            {jabodetabek[city].map((name) => ({ name, code: districtCode(city, name) })).filter(({ code }) => !draft.secondary.includes(code)).map(({ name, code }) => <SelectOption key={code} value={code}>{name}</SelectOption>)}
+          </SelectGroup>)}
+        </SelectField>
+        <Picked names={draft.secondary.filter((code) => cities.some((city) => code.startsWith(`${city}:`)))} disabled={saving} onRemove={(name) => toggle("secondary", name)} />
+        {others.length > 0 && <p className="muted">Area lama di luar daftar akan dihapus saat disimpan: {others.join(", ")}.</p>}
         <button type="submit" className="button" disabled={saving}>Simpan area</button>
       </form>
     </>}

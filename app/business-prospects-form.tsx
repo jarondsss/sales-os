@@ -1,9 +1,10 @@
 "use client";
 
-import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
+import { IconChevronLeft, IconChevronRight, IconInnerShadowTop } from "@tabler/icons-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { BusinessProspects } from "../lib/business-prospects";
 import type { SalesAreas } from "../lib/sales-areas";
+import { areaLabel, districtCodes, jabodetabek, salesKeywords } from "../lib/sales-references";
 import SavedBusinessProspectsList from "./saved-business-prospects";
 import { SelectField, SelectGroup, SelectOption } from "./ui/select-field";
 
@@ -40,9 +41,10 @@ export default function BusinessProspectsForm({ active, onDraft }: { active: boo
         if (!response.ok) throw new Error(data.error);
         if (controller.signal.aborted) return;
         const nextAreas: SalesAreas = data;
-        const available = [...nextAreas.primary, ...nextAreas.secondary];
-        setAreas(nextAreas);
-        setArea((current) => available.includes(current) ? current : "");
+        const primary = nextAreas.primary.filter((name) => jabodetabek[name]);
+        const secondary = nextAreas.secondary.filter((name) => districtCodes.has(name));
+        setAreas({ primary, secondary });
+        setArea((current) => [...primary, ...secondary].includes(current) ? current : "");
       } catch (error) {
         if (!controller.signal.aborted) setLoadError(error instanceof Error && error.message !== "Failed to fetch" ? error.message : "Runner belum bisa dimuat.");
       } finally {
@@ -103,6 +105,8 @@ export default function BusinessProspectsForm({ active, onDraft }: { active: boo
   }
 
   const pages = Math.ceil((result?.candidates.length ?? 0) / pageSize);
+  const pageStart = Math.max(1, Math.min(page - 2, pages - 4));
+  const pageNumbers = Array.from({ length: Math.min(5, pages) }, (_, index) => pageStart + index);
   const rows = result?.candidates.slice((page - 1) * pageSize, page * pageSize) ?? [];
 
   return <>
@@ -112,10 +116,12 @@ export default function BusinessProspectsForm({ active, onDraft }: { active: boo
         {loading && <p role="status">Memuat area penjualan…</p>}
         {loadError && <p className="notice" role="alert">{loadError} <button type="button" className="text-button" onClick={() => setReload((value) => value + 1)}>Coba lagi</button></p>}
         {!loading && !loadError && areas && (areas.primary.length || areas.secondary.length ? <form className="crm-form business-search-form" onSubmit={search}>
-          <label className="crm-field">Kata kunci<input type="search" value={term} required maxLength={100} placeholder="Contoh: grosir frozen food" disabled={searching} onChange={(event) => setTerm(event.target.value)} /></label>
+          <SelectField label="Kata kunci" placeholder="Pilih kata kunci" required value={term} disabled={searching} onValueChange={setTerm}>
+            {Object.entries(salesKeywords).map(([group, words]) => <SelectGroup key={group} label={group}>{words.map((word) => <SelectOption key={word} value={word}>{word}</SelectOption>)}</SelectGroup>)}
+          </SelectField>
           <SelectField label="Area penjualan" placeholder="Pilih area" required value={area} disabled={searching} onValueChange={setArea}>
             {areas.primary.length > 0 && <SelectGroup label="Area utama">{areas.primary.map((name) => <SelectOption key={name} value={name} tone="granted">{name}</SelectOption>)}</SelectGroup>}
-            {areas.secondary.length > 0 && <SelectGroup label="Area sekunder">{areas.secondary.map((name) => <SelectOption key={name} value={name} tone="medium">{name}</SelectOption>)}</SelectGroup>}
+            {areas.secondary.length > 0 && <SelectGroup label="Area sekunder">{areas.secondary.map((code) => <SelectOption key={code} value={code} tone="medium">{areaLabel(code)}</SelectOption>)}</SelectGroup>}
           </SelectField>
           <button className="button" type="submit" disabled={searching || saving || !area || !term.trim()}>{searching ? "Sedang mencari…" : "Cari bisnis"}</button>
         </form> : <p>Tambahkan area penjualan di Pengaturan untuk mulai mencari.</p>)}
@@ -123,7 +129,10 @@ export default function BusinessProspectsForm({ active, onDraft }: { active: boo
       <section className="surface" aria-labelledby="business-results">
         <h2 id="business-results">Hasil pencarian</h2>
         {searchError && <p className="notice" role="alert">{searchError}</p>}
-        <p className="muted" role="status">{searching ? "Runner lokal sedang mencari. Proses ini bisa memakan waktu beberapa menit." : result ? `${result.places_read} listing dibaca · ${result.area_matches} kandidat dengan nomor HP di ${result.area}.` : searchError ? "" : "Hasil muncul setelah pencarian selesai."}</p>
+        {searching ? <p className="wa-generating runner-working" role="status">
+        <IconInnerShadowTop size={20} aria-hidden="true" />
+        <span className="runner-working-text">Runner lokal sedang mencari hingga 100 bisnis di {areaLabel(area)}. Proses ini bisa memakan waktu beberapa menit…</span>
+      </p> : <p className="muted" role="status">{result ? `${result.places_read} listing dibaca · ${result.area_matches} kandidat dengan nomor HP di ${result.area}.` : searchError ? "" : "Hasil muncul setelah pencarian selesai."}</p>}
         {result && (result.candidates.length === 0 ? <p>Belum ada bisnis dengan nomor HP yang cocok. Coba kata kunci atau area lain.</p> : <>
           {result.area_matches > result.candidates.length && <p className="muted">Menampilkan {result.candidates.length} kandidat pertama.</p>}
           <div data-slot="table-container" className="business-results-table" role="region" aria-labelledby="business-results" tabIndex={0}>
@@ -152,7 +161,7 @@ export default function BusinessProspectsForm({ active, onDraft }: { active: boo
             <button type="button" aria-label="Halaman sebelumnya" disabled={page <= 1} onClick={() => setPage(page - 1)}>
               <IconChevronLeft size={18} aria-hidden="true" />
             </button>
-            {Array.from({ length: pages }, (_, index) => index + 1).map((pageNumber) => (
+            {pageNumbers.map((pageNumber) => (
               <button key={pageNumber} type="button" aria-current={pageNumber === page ? "page" : undefined} aria-label={`Halaman ${pageNumber}`} onClick={() => setPage(pageNumber)}>
                 {pageNumber}
               </button>
@@ -170,6 +179,6 @@ export default function BusinessProspectsForm({ active, onDraft }: { active: boo
         </>)}
       </section>
     </div>
-    <SavedBusinessProspectsList active={active} revision={savedRevision} onDraft={onDraft} />
+    <SavedBusinessProspectsList active={active} revision={savedRevision} areas={areas} onDraft={onDraft} />
   </>;
 }

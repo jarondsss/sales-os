@@ -43,7 +43,7 @@ export function signBusinessProspects(result: BusinessProspects) {
 export function verifiedBusinessProspects(body: unknown): BusinessProspects | null {
   if (!body || typeof body !== "object" || !("result" in body) || !("signature" in body)) return null;
   const { result, signature } = body as { result: BusinessProspects; signature: unknown };
-  if (!result || !Array.isArray(result.candidates) || result.candidates.length < 1 || result.candidates.length > 10) return null;
+  if (!result || !Array.isArray(result.candidates) || result.candidates.length < 1 || result.candidates.length > 100) return null;
   if (typeof signature !== "string" || !/^[0-9a-f]{64}$/.test(signature)) return null;
   const expected = signBusinessProspects(result);
   return timingSafeEqual(Buffer.from(signature, "hex"), Buffer.from(expected, "hex")) ? result : null;

@@ -34,4 +34,12 @@ test("review requires a listed Indonesian mobile number and keeps only eligible 
   });
   assert.deepEqual(reviewPlaces(JSON.stringify({ ...place, phone: "" }), "Ciputat").candidates, []);
   assert.throws(() => reviewPlaces("{broken", "Ciputat"), SyntaxError);
+  assert.equal(reviewPlaces(JSON.stringify({ ...place, address: "Pamulang, Tangsel" }), "Kota Tangerang Selatan").area_matches, 1);
+  assert.equal(reviewPlaces(JSON.stringify({ ...place, address: "Tebet, Jakarta Selatan" }), "Kota Jakarta Selatan").area_matches, 1);
+  assert.equal(reviewPlaces(JSON.stringify({ ...place, address: "Cibinong, Kab. Bogor" }), "Kabupaten Bogor").area_matches, 1);
+  assert.equal(reviewPlaces(JSON.stringify({ ...place, address: "Cibinong, Kabupaten Bogor" }), "Kota Bogor").area_matches, 0);
+  assert.deepEqual(reviewPlaces(JSON.stringify({ ...place, address: "Setu, Kota Tangerang Selatan" }), "Kota Tangerang Selatan:Setu").candidates.map((item) => item.area), ["Setu"]);
+  assert.equal(reviewPlaces(JSON.stringify({ ...place, address: "Setu, Kab. Bekasi" }), "Kota Tangerang Selatan:Setu").area_matches, 0);
+  const batch = Array.from({ length: 105 }, (_, i) => JSON.stringify({ ...place, place_id: `id-${i}`, phone: `0812-0000-${String(i).padStart(4, "0")}` })).join("\n");
+  assert.equal(reviewPlaces(batch, "Ciputat").candidates.length, 100);
 });

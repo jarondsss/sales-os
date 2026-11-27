@@ -5,17 +5,44 @@ import {
   IconCheck,
   IconChevronLeft,
   IconChevronRight,
+  IconCircleDot,
+  IconDotsVertical,
   IconExternalLink,
+  IconFilterPlus,
   IconMapPin,
   IconUserPlus,
 } from "@tabler/icons-react";
 import { Fragment, useEffect, useState } from "react";
 import type { SavedBusinessProspects } from "../lib/business-prospect-db";
+import type { SalesAreas } from "../lib/sales-areas";
+import { areaLabel, jabodetabek, salesKeywords } from "../lib/sales-references";
+import { InlineSelect, SelectGroup, SelectOption } from "./ui/select-field";
 
 const pageSize = 10;
 const isMobile = (phone: string) => /^\+628[1-9]\d{7,10}$/.test(phone);
+const emptyFilters = { area: "", industry: "" };
+type FilterKey = keyof typeof emptyFilters;
+const filterLabels: Record<FilterKey, string> = { area: "Area", industry: "Industri" };
+const defaultChips: FilterKey[] = ["area", "industry"];
 
 type Prospect = SavedBusinessProspects["prospects"][number];
+
+function matchesArea(prospectArea: string, selected: string) {
+  if (!selected) return true;
+  const label = areaLabel(prospectArea ?? "");
+  return label === areaLabel(selected) || (jabodetabek[selected]?.includes(label) ?? false);
+}
+
+function matchesIndustry(prospect: Prospect, selected: string) {
+  if (!selected) return true;
+  const words = salesKeywords[selected] ?? [selected];
+  const term = (prospect.term ?? "").toLowerCase();
+  const category = (prospect.category ?? "").toLowerCase();
+  return words.some((word) => {
+    const w = word.toLowerCase();
+    return term === w || category.includes(w);
+  });
+}
 
 export async function addProspectLead(prospect: Prospect) {
   try {
@@ -67,13 +94,36 @@ function LeadActionButton({ prospect, onNotice }: { prospect: Prospect; onNotice
   );
 }
 
-export default function SavedBusinessProspectsList({ active, revision, onDraft }: { active: boolean; revision: number; onDraft: (id: string) => void }) {
+export default function SavedBusinessProspectsList({ active, revision, areas, onDraft }: { active: boolean; revision: number; areas?: SalesAreas | null; onDraft: (id: string) => void }) {
   const [data, setData] = useState<SavedBusinessProspects | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [reload, setReload] = useState(0);
   const [page, setPage] = useState(1);
   const [notice, setNotice] = useState("");
+  const [filters, setFilters] = useState(emptyFilters);
+  const [chips, setChips] = useState<FilterKey[]>(defaultChips);
+
+  function setFilter(key: FilterKey, value: string) {
+    setFilters((current) => ({ ...current, [key]: value }));
+    setPage(1);
+  }
+
+  function removeChip(key: FilterKey) {
+    setFilter(key, "");
+    setChips((current) => current.filter((item) => item !== key));
+  }
+
+  function toggleChip(key: FilterKey) {
+    if (chips.includes(key)) setFilter(key, "");
+    setChips((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key]);
+  }
+
+  function clearFilters() {
+    setFilters(emptyFilters);
+    setChips(defaultChips);
+    setPage(1);
+  }
 
   useEffect(() => {
     if (!active) return;
@@ -97,17 +147,24 @@ export default function SavedBusinessProspectsList({ active, revision, onDraft }
     return () => controller.abort();
   }, [active, revision, reload]);
 
-  const total = data?.prospects.length ?? 0;
-  const pages = Math.max(1, Math.ceil(total / pageSize));
-  const rows = data?.prospects.slice((page - 1) * pageSize, page * pageSize) ?? [];
+  const allProspects = data?.prospects ?? [];
+  const total = allProspects.length;
+  const filtered = allProspects.filter((prospect) => matchesArea(prospect.area, filters.area) && matchesIndustry(prospect, filters.industry));
+  const filteredTotal = filtered.length;
+  const pages = Math.max(1, Math.ceil(filteredTotal / pageSize));
+  const rows = filtered.slice((page - 1) * pageSize, page * pageSize);
   // ponytail: 1-page neighbor window covers hundreds of rows; upgrade to jump input if sheets exceed 1k prospects.
   const visiblePages = Array.from({ length: pages }, (_, i) => i + 1).filter((n) => n === 1 || n === pages || Math.abs(n - page) <= 1);
+  const primaryAreas = (areas?.primary ?? []).filter((name) => jabodetabek[name]);
+  const secondaryAreas = Array.from(new Set((areas?.secondary ?? []).map(areaLabel).filter(Boolean)));
+  const knownAreas = new Set([...primaryAreas, ...secondaryAreas]);
+  const extraAreas = Array.from(new Set(allProspects.map((prospect) => areaLabel(prospect.area ?? "")).filter((name) => name && !knownAreas.has(name))));
 
   return <section className="surface simulation" aria-labelledby="saved-business-heading">
     <div className="section-heading">
       <div>
         <h2 id="saved-business-heading">Prospek bisnis tersimpan</h2>
-        {!loading && !error && data && total > 0 && <p className="muted">{total} prospek tersimpan</p>}
+        {!loading && !error && data && total > 0 && <p className="muted">{filteredTotal === total ? `${total} prospek tersimpan` : `${filteredTotal} dari ${total} prospek tersimpan`}</p>}
       </div>
       {data && <a className="wa-action-link" data-slot="button" data-variant="outline" href={data.url} target="_blank" rel="noopener noreferrer">
         <IconExternalLink size={16} aria-hidden="true" />
@@ -118,6 +175,57 @@ export default function SavedBusinessProspectsList({ active, revision, onDraft }
     {error && <p className="notice" role="alert">{error} <button type="button" className="text-button" onClick={() => setReload((value) => value + 1)}>Coba lagi</button></p>}
     {notice && <p className="prospect-status" role="status">{notice}</p>}
     {!loading && !error && data && (total === 0 ? <p className="muted">Belum ada prospek bisnis yang disimpan.</p> : <>
+      <div className="lead-toolbar saved-prospects-toolbar">
+        <div className="lead-filter-bar">
+          {chips.map((key) => <div key={key} className="filter-chip">
+            <span className="filter-chip-key"><IconCircleDot size={14} aria-hidden="true" />{filterLabels[key]}</span>
+            <span className="filter-chip-op">is any of</span>
+            <div className="filter-chip-val">
+              {key === "area" ? <InlineSelect label="Area" value={filters.area || "all"} onValueChange={(value) => setFilter("area", value === "all" ? "" : value)}>
+                <SelectOption value="all" tone="">Semua</SelectOption>
+                {primaryAreas.length > 0 && <SelectGroup label="Area utama">{primaryAreas.map((name) => <SelectOption key={name} value={name} tone="granted">{name}</SelectOption>)}</SelectGroup>}
+                {secondaryAreas.length > 0 && <SelectGroup label="Area sekunder">{secondaryAreas.map((name) => <SelectOption key={name} value={name} tone="medium">{name}</SelectOption>)}</SelectGroup>}
+                {extraAreas.length > 0 && <SelectGroup label="Area tersimpan">{extraAreas.map((name) => <SelectOption key={name} value={name}>{name}</SelectOption>)}</SelectGroup>}
+              </InlineSelect> : <InlineSelect label="Industri" value={filters.industry || "all"} onValueChange={(value) => setFilter("industry", value === "all" ? "" : value)}>
+                <SelectOption value="all" tone="">Semua</SelectOption>
+                <SelectGroup label="Kategori">
+                  {Object.keys(salesKeywords).map((group) => <SelectOption key={group} value={group}>{group}</SelectOption>)}
+                </SelectGroup>
+                {Object.entries(salesKeywords).map(([group, words]) => <SelectGroup key={group} label={group}>
+                  {words.map((word) => <SelectOption key={word} value={word}>{word}</SelectOption>)}
+                </SelectGroup>)}
+              </InlineSelect>}
+            </div>
+            <button type="button" className="filter-chip-remove" title={`Hapus filter ${filterLabels[key]}`} aria-label={`Hapus filter ${filterLabels[key]}`} onClick={() => removeChip(key)}>
+              <IconDotsVertical size={14} aria-hidden="true" />
+            </button>
+          </div>)}
+          <details className="filter-add">
+            <summary className="filter-add-btn" aria-label="Tambah filter" title="Tambah filter">
+              <IconFilterPlus size={15} aria-hidden="true" />
+            </summary>
+            <div className="filter-add-menu" role="group" aria-label="Pilih filter">
+              {(Object.keys(filterLabels) as FilterKey[]).map((key) => {
+                const activeChip = chips.includes(key);
+                return <button
+                  key={key}
+                  type="button"
+                  aria-pressed={activeChip}
+                  onClick={(event) => {
+                    toggleChip(key);
+                    event.currentTarget.closest("details")?.removeAttribute("open");
+                  }}
+                >
+                  <span>{filterLabels[key]}</span>
+                  {activeChip && <IconCheck size={14} aria-hidden="true" />}
+                </button>;
+              })}
+            </div>
+          </details>
+        </div>
+        <button type="button" className="filter-clear-btn" onClick={clearFilters}>Clear</button>
+      </div>
+      {filteredTotal === 0 ? <p className="muted">Tidak ada prospek bisnis yang cocok dengan filter.</p> : <>
       <div data-slot="table-container" className="business-results-table saved-prospects-table" role="region" aria-labelledby="saved-business-heading" tabIndex={0}>
         <table data-slot="table" aria-labelledby="saved-business-heading">
           <thead><tr>
@@ -175,7 +283,7 @@ export default function SavedBusinessProspectsList({ active, revision, onDraft }
         </table>
       </div>
       <div className="saved-prospects-footer">
-        <p className="muted">Menampilkan {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} dari {total}</p>
+        <p className="muted">Menampilkan {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, filteredTotal)} dari {filteredTotal}</p>
         <nav data-slot="pagination" aria-label="Halaman prospek tersimpan">
           <button type="button" aria-label="Halaman sebelumnya" disabled={page <= 1} onClick={() => setPage(page - 1)}>
             <IconChevronLeft size={18} aria-hidden="true" />
@@ -194,6 +302,7 @@ export default function SavedBusinessProspectsList({ active, revision, onDraft }
           <span className="sr-only" role="status">Halaman {page} dari {pages}</span>
         </nav>
       </div>
+      </>}
     </>)}
   </section>;
 }

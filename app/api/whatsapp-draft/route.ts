@@ -13,10 +13,11 @@ export async function POST(request: Request) {
   if (Number(request.headers.get("content-length")) > 512) return json({ error: "Data prospek terlalu besar." }, 413);
   const text = await request.text().catch(() => "");
   if (Buffer.byteLength(text) > 512) return json({ error: "Data prospek terlalu besar." }, 413);
-  let id: unknown;
-  try { id = JSON.parse(text)?.id; }
+  let id: unknown, promo: unknown;
+  try { const body = JSON.parse(text); id = body?.id; promo = body?.promo; }
   catch { return json({ error: "Data prospek belum valid." }, 400); }
   if (typeof id !== "string" || !/^MAP-[a-f0-9]{24}$/.test(id)) return json({ error: "Pilih prospek tersimpan." }, 400);
+  const promoText = typeof promo === "string" && promo.trim().length > 0 && promo.trim().length <= 300 ? promo.trim() : "";
 
   const databaseId = prospectDatabaseId();
   const base = URL.parse(process.env.WHATSAPP_AI_BASE_URL?.trim() ?? "");
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
     const { prospects } = await readBusinessProspects(databaseId);
     const prospect = prospects.find((row) => row.id === id);
     if (!prospect) return json({ error: "Prospek sudah tidak ada di database." }, 404);
-    const context = outreachContext(prospect);
+    const context = outreachContext(prospect, promoText);
     const response = await fetch(base, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(key ? { Authorization: `Bearer ${key}` } : {}) },

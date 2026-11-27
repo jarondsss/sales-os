@@ -1,6 +1,6 @@
 "use client";
 
-import { IconCheck, IconChevronDown, IconExternalLink, IconFolder, IconInnerShadowTop, IconPencil } from "@tabler/icons-react";
+import { IconCheck, IconChevronDown, IconCopy, IconExternalLink, IconFolder, IconInnerShadowTop, IconPencil } from "@tabler/icons-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { SavedBusinessProspects } from "../lib/business-prospect-db";
 import { addProspectLead } from "./saved-business-prospects";
@@ -21,6 +21,9 @@ export default function WhatsAppOutreach({ initialId, openBusiness }: { initialI
   const [retry, setRetry] = useState(0);
   const [generating, setGenerating] = useState(false);
   const [draftStatus, setDraftStatus] = useState("");
+  const [promoActive, setPromoActive] = useState(false);
+  const [promoText, setPromoText] = useState("");
+  const [copied, setCopied] = useState(false);
   const pickerRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -51,7 +54,6 @@ export default function WhatsAppOutreach({ initialId, openBusiness }: { initialI
   const flyerUrl = URL.parse(flyer.trim());
   const usableFlyer = flyerUrl?.protocol === "https:" && !flyerUrl.username && !flyerUrl.password ? flyerUrl.href : "";
   const draft = message.trim() && [message.trim(), usableFlyer].filter(Boolean).join("\n\n");
-  const chat = selected && draft && (!flyer.trim() || usableFlyer) ? `${whatsappWeb}/send?${new URLSearchParams({ phone: selected.phone.slice(1), text: draft })}` : "";
 
   useEffect(() => {
     if (activeOption) document.getElementById(activeOption)?.scrollIntoView({ block: "nearest" });
@@ -96,7 +98,8 @@ export default function WhatsAppOutreach({ initialId, openBusiness }: { initialI
     setDraftStatus("AI sedang menyusun draf…");
     try {
       const response = await fetch("/api/whatsapp-draft", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: selected.id }),
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: selected.id, ...(promoActive && promoText.trim() ? { promo: promoText.trim() } : {}) }),
       });
       const data = await response.json();
       if (!response.ok) { setDraftStatus(data.error ?? "Draf belum bisa dibuat."); return; }
@@ -203,6 +206,13 @@ export default function WhatsAppOutreach({ initialId, openBusiness }: { initialI
               <span>{message.trim() ? "Buat ulang draf dengan AI" : "Buat draf dengan AI"}</span>
             </button>
           </div>
+          <div className="wa-promo-toggle">
+            <label className="wa-promo-label">
+              <input type="checkbox" checked={promoActive} disabled={generating} onChange={(event) => setPromoActive(event.target.checked)} />
+              <span>Promo bulanan</span>
+            </label>
+            {promoActive && <textarea className="wa-promo-input" rows={2} maxLength={300} placeholder="Contoh: DP mulai 15jt untuk Gran Max bulan Desember" value={promoText} readOnly={generating} onChange={(event) => setPromoText(event.target.value)} />}
+          </div>
           <textarea id="wa-message" rows={7} maxLength={2000} placeholder="Tulis pesan outreach…" value={message} readOnly={generating} onChange={(event) => setMessage(event.target.value)} />
           {!selected && !!prospects?.length && <p className="muted wa-hint" id="wa-pick-first">Pilih penerima untuk membuat draf AI.</p>}
           {draftStatus && <p className={`wa-hint${generating ? " wa-generating" : ""}`} role="status">
@@ -216,17 +226,10 @@ export default function WhatsAppOutreach({ initialId, openBusiness }: { initialI
         </label>
         {flyer.trim() && !usableFlyer && <p className="select-error" role="status">Pakai link flyer yang diawali https://.</p>}
         <div className="wa-card-foot">
-          {chat && !generating ? (
-            <a className="button button-link wa-send-cta" href={chat} referrerPolicy="no-referrer" onClick={() => { void addProspectLead(selected); }}>
-              <IconExternalLink size={16} aria-hidden="true" />
-              <span>Buka WhatsApp Web</span>
-            </a>
-          ) : (
-            <button className="button wa-send-cta" type="button" disabled>
-              <IconExternalLink size={16} aria-hidden="true" />
-              <span>Buka WhatsApp Web</span>
-            </button>
-          )}
+          <button className="button wa-send-cta" type="button" disabled={!draft || generating} onClick={() => { if (!draft) return; void navigator.clipboard.writeText(draft).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); void addProspectLead(selected); }); }}>
+            {copied ? <IconCheck size={16} aria-hidden="true" /> : <IconCopy size={16} aria-hidden="true" />}
+            <span>{copied ? "Tersalin" : "Salin pesan"}</span>
+          </button>
         </div>
       </>}
     </section>
