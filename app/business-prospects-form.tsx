@@ -12,7 +12,7 @@ import { SelectField, SelectGroup, SelectOption } from "./ui/select-field";
 const endpoint = "/api/business-prospects";
 const pageSize = 5;
 
-export default function BusinessProspectsForm({ active, followedUpIds, onFollowUp, onChangeNotice, onOpenLead }: { active: boolean; followedUpIds: ReadonlySet<string>; onFollowUp: (id: string) => void; onChangeNotice: (notice: ChangeNotice) => void; onOpenLead: (id: string) => void }) {
+export default function BusinessProspectsForm({ active, followedUpIds, onFollowUp, onChangeNotice, onShowProspect }: { active: boolean; followedUpIds: ReadonlySet<string>; onFollowUp: (id: string) => void; onChangeNotice: (notice: ChangeNotice) => void; onShowProspect: (id: string) => void }) {
   const [areas, setAreas] = useState<SalesAreas | null>(null);
   const [area, setArea] = useState("");
   const [term, setTerm] = useState("");
@@ -177,6 +177,6 @@ export default function BusinessProspectsForm({ active, followedUpIds, onFollowU
         </>)}
       </section>
     </div>
-    <SavedBusinessProspectsList active={active} revision={savedRevision} areas={areas} followedUpIds={followedUpIds} onFollowUp={onFollowUp} onChangeNotice={onChangeNotice} onOpenLead={onOpenLead} />
+    <SavedBusinessProspectsList active={active} revision={savedRevision} areas={areas} followedUpIds={followedUpIds} onFollowUp={onFollowUp} onChangeNotice={onChangeNotice} onShowProspect={onShowProspect} />
   </>;
 }

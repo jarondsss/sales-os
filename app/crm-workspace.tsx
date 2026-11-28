@@ -141,12 +141,12 @@ function TableFooter({ label, total, pageSize, currentPage, pages, onPageSizeCha
   </div>;
 }
 
-function Prospects({ data, selected, openLead, detail }: { data: CrmData; selected: string; openLead: OpenLead; detail: ReactNode }) {
+function Prospects({ data, selected, highlighted, openLead, detail }: { data: CrmData; selected: string; highlighted: string; openLead: OpenLead; detail: ReactNode }) {
   const [filters, setFilters] = useState(emptyFilters);
   const [chips, setChips] = useState<FilterKey[]>(["consent"]);
   const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: "createdAt", asc: false });
   const [pageSize, setPageSize] = useState(5);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState<number | "highlighted">(highlighted ? "highlighted" : 1);
   const setFilter = (name: FilterKey, value: string) => { setFilters((current) => ({ ...current, [name]: value })); setPage(1); };
   const toggleChip = (key: FilterKey) => {
     setChips((current) => current.includes(key) ? (current.length > 1 ? current.filter((item) => item !== key) : current) : [...current, key]);
@@ -164,7 +164,8 @@ function Prospects({ data, selected, openLead, detail }: { data: CrmData; select
   const filtered = filterAndSortLeads(data.leads, filters, sort);
   const total = filtered.length;
   const pages = Math.max(1, Math.ceil(total / pageSize));
-  const currentPage = Math.min(page, pages);
+  const highlightedIndex = page === "highlighted" ? filtered.findIndex((lead) => lead.id === highlighted) : -1;
+  const currentPage = page === "highlighted" ? Math.floor(Math.max(0, highlightedIndex) / pageSize) + 1 : Math.min(page, pages);
   const rows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   return <>
     <div className="section-heading"><h1>Prospek</h1></div>
@@ -185,7 +186,7 @@ function Prospects({ data, selected, openLead, detail }: { data: CrmData; select
                 <th scope="col"><button type="button" className="table-sort-btn" onClick={() => toggleSort("createdAt")}>Terdaftar {sortIcon("createdAt")}</button></th>
                 <th scope="col" className="prospect-actions-col">Aksi</th>
               </tr></thead>
-              <tbody>{rows.map((lead) => <tr key={lead.id} data-selected={lead.id === selected || undefined}>
+              <tbody>{rows.map((lead) => <tr key={lead.id} data-selected={lead.id === selected || lead.id === highlighted || undefined}>
                 <th scope="row">
                   <span className="prospect-name">{lead.name || "Lead tanpa nama"}</span>
                 </th>
@@ -357,6 +358,7 @@ export default function CrmWorkspace({ email, signOutControl }: { email: string;
   const [data, setData] = useState<CrmData | null>(null);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState("");
+  const [highlighted, setHighlighted] = useState("");
   const [busy, setBusy] = useState(false);
   const detailPanel = useRef<HTMLDivElement>(null);
   const mobileMenuButton = useRef<HTMLButtonElement>(null);
@@ -392,6 +394,11 @@ export default function CrmWorkspace({ email, signOutControl }: { email: string;
   }, [section, reduceMotion, animate, content]);
 
   function openLead(id: string) { setSelected(id); setSection("leads"); }
+  function showProspect(id: string) {
+    setSelected("");
+    setHighlighted(id);
+    setSection("leads");
+  }
   function closeLead() { if (!busy) setSelected(""); }
   function closeMobileMenu() {
     if (!mobileMenuOpen) return;
@@ -400,6 +407,7 @@ export default function CrmWorkspace({ email, signOutControl }: { email: string;
   }
 
   function selectSection(id: Section) {
+    setHighlighted("");
     setSection(id);
     closeMobileMenu();
   }
@@ -470,7 +478,7 @@ export default function CrmWorkspace({ email, signOutControl }: { email: string;
       {error && <div className="notice" role="alert">{error} <button type="button" className="text-button" onClick={() => { void refresh(); }}>Muat ulang</button></div>}
       {!data && !error && <p role="status">Memuat CRM…</p>}
       {data && section === "overview" && <SalesOverview data={data} openFollowUp={() => setSection("tasks")} openPipeline={() => setSection("pipeline")} />}
-      {data && section === "leads" && <Prospects data={data} selected={selected} openLead={openLead} detail={lead ? <>
+      {data && section === "leads" && <Prospects data={data} selected={selected} highlighted={highlighted} openLead={openLead} detail={lead ? <>
         <div className="lead-modal-overlay" aria-hidden="true" onClick={closeLead} />
         <div ref={detailPanel} role="dialog" aria-modal="true" aria-labelledby="lead-detail-title" className="surface lead-modal" tabIndex={-1} onKeyDown={(event) => {
           if (event.key === "Escape" && !event.defaultPrevented) { event.stopPropagation(); closeLead(); }
@@ -483,7 +491,7 @@ export default function CrmWorkspace({ email, signOutControl }: { email: string;
       </> : null} />}
       {data && section === "pipeline" && <Pipeline data={data} openLead={openLead} />}
       {data && section === "tasks" && <DailyAction data={data} openLead={openLead} />}
-      <div hidden={section !== "business"}><BusinessProspectsForm active={section === "business"} followedUpIds={followedUpIds} onFollowUp={onFollowUp} onChangeNotice={setChangeNotice} onOpenLead={openLead} /></div>
+      <div hidden={section !== "business"}><BusinessProspectsForm active={section === "business"} followedUpIds={followedUpIds} onFollowUp={onFollowUp} onChangeNotice={setChangeNotice} onShowProspect={showProspect} /></div>
       {section === "whatsapp" && <WhatsAppOutreach followedUpIds={followedUpIds} onFollowUp={onFollowUp} onChangeNotice={setChangeNotice} openBusiness={() => setSection("business")} />}
       {section === "imports" && <><h1>Data Center</h1><div className="report-grid"><section className="surface"><LeadImportForm onImported={() => { void refresh(); }} onChangeNotice={setChangeNotice} /></section>
         <section className="surface"><h2>Impor terakhir</h2>{!data?.imports.length ? <p className="muted">Belum ada batch inbound yang tercatat.</p> : data.imports.map((batch) => <details key={batch.id}>

@@ -66,7 +66,7 @@ async function addProspectLead(prospect: Prospect) {
   }
 }
 
-function LeadActionButton({ prospect, onNotice, onOpenLead }: { prospect: Prospect; onNotice: (notice: ChangeNotice) => void; onOpenLead: (id: string) => void }) {
+function LeadActionButton({ prospect, onNotice, onShowProspect }: { prospect: Prospect; onNotice: (notice: ChangeNotice) => void; onShowProspect: (id: string) => void }) {
   const [busy, setBusy] = useState(false);
   const label = busy ? "Menyimpan ke lead…" : "Jadikan lead";
 
@@ -84,7 +84,7 @@ function LeadActionButton({ prospect, onNotice, onOpenLead }: { prospect: Prospe
         const result = await addProspectLead(prospect);
         setBusy(false);
         onNotice({ text: `${prospect.name}: ${result.message}`, failed: !result.ok });
-        if (result.leadId) onOpenLead(result.leadId);
+        if (result.leadId) onShowProspect(result.leadId);
       }}
     >
       <IconUserPlus size={17} aria-hidden="true" />
@@ -140,7 +140,7 @@ export function FollowUpButton({ prospect, followedUp = prospect.followedUp, com
   </button>;
 }
 
-export default function SavedBusinessProspectsList({ active, revision, areas, followedUpIds, onFollowUp, onChangeNotice, onOpenLead }: { active: boolean; revision: number; areas?: SalesAreas | null; followedUpIds: ReadonlySet<string>; onFollowUp: (id: string) => void; onChangeNotice: (notice: ChangeNotice) => void; onOpenLead: (id: string) => void }) {
+export default function SavedBusinessProspectsList({ active, revision, areas, followedUpIds, onFollowUp, onChangeNotice, onShowProspect }: { active: boolean; revision: number; areas?: SalesAreas | null; followedUpIds: ReadonlySet<string>; onFollowUp: (id: string) => void; onChangeNotice: (notice: ChangeNotice) => void; onShowProspect: (id: string) => void }) {
   const [data, setData] = useState<SavedBusinessProspects | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -296,7 +296,7 @@ export default function SavedBusinessProspectsList({ active, revision, areas, fo
                 {isMobile(prospect.phone ?? "") && (
                   <FollowUpButton compact prospect={prospect} followedUp={prospect.followedUp || followedUpIds.has(prospect.id)} onNotice={onChangeNotice} onDone={() => onFollowUp(prospect.id)} />
                 )}
-                <LeadActionButton prospect={prospect} onNotice={onChangeNotice} onOpenLead={onOpenLead} />
+                <LeadActionButton prospect={prospect} onNotice={onChangeNotice} onShowProspect={onShowProspect} />
                 {prospect.mapsUrl && (
                   <a
                     href={prospect.mapsUrl}
