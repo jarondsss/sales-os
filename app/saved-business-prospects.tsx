@@ -57,27 +57,24 @@ async function addProspectLead(prospect: Prospect) {
     const data = await response.json();
     if (!response.ok) return { ok: false, message: data.error ?? "Lead belum bisa disimpan." };
     const row = data.rows[0];
-    return row.status === "accepted"
-      ? { ok: true, message: "Masuk ke daftar lead." }
-      : row.status === "duplicate"
-        ? { ok: true, message: "Sudah jadi lead." }
-        : { ok: false, message: row.issue };
+    if ((row.status === "accepted" || row.status === "duplicate") && typeof row.lead_id === "string" && row.lead_id) {
+      return { ok: true, leadId: row.lead_id, message: data.replayed || row.status === "duplicate" ? "Sudah ada di Prospek." : "Masuk ke Prospek." };
+    }
+    return { ok: false, message: row.issue || "Lead belum bisa disimpan." };
   } catch {
     return { ok: false, message: "Lead belum bisa disimpan. Coba lagi." };
   }
 }
 
-function LeadActionButton({ prospect, onNotice }: { prospect: Prospect; onNotice: (notice: ChangeNotice) => void }) {
-  const [done, setDone] = useState(false);
+function LeadActionButton({ prospect, onNotice, onOpenLead }: { prospect: Prospect; onNotice: (notice: ChangeNotice) => void; onOpenLead: (id: string) => void }) {
   const [busy, setBusy] = useState(false);
-  const label = done ? "Sudah di daftar lead" : busy ? "Menyimpan ke lead…" : "Jadikan lead";
+  const label = busy ? "Menyimpan ke lead…" : "Jadikan lead";
 
   return (
     <button
       type="button"
       data-slot="button"
       data-variant="outline"
-      data-state={done ? "done" : undefined}
       className="icon-button"
       disabled={busy}
       title={label}
@@ -85,12 +82,12 @@ function LeadActionButton({ prospect, onNotice }: { prospect: Prospect; onNotice
       onClick={async () => {
         setBusy(true);
         const result = await addProspectLead(prospect);
-        setDone(result.ok);
         setBusy(false);
         onNotice({ text: `${prospect.name}: ${result.message}`, failed: !result.ok });
+        if (result.leadId) onOpenLead(result.leadId);
       }}
     >
-      {done ? <IconCheck size={17} aria-hidden="true" /> : <IconUserPlus size={17} aria-hidden="true" />}
+      <IconUserPlus size={17} aria-hidden="true" />
     </button>
   );
 }
@@ -143,7 +140,7 @@ export function FollowUpButton({ prospect, followedUp = prospect.followedUp, com
   </button>;
 }
 
-export default function SavedBusinessProspectsList({ active, revision, areas, followedUpIds, onFollowUp, onChangeNotice }: { active: boolean; revision: number; areas?: SalesAreas | null; followedUpIds: ReadonlySet<string>; onFollowUp: (id: string) => void; onChangeNotice: (notice: ChangeNotice) => void }) {
+export default function SavedBusinessProspectsList({ active, revision, areas, followedUpIds, onFollowUp, onChangeNotice, onOpenLead }: { active: boolean; revision: number; areas?: SalesAreas | null; followedUpIds: ReadonlySet<string>; onFollowUp: (id: string) => void; onChangeNotice: (notice: ChangeNotice) => void; onOpenLead: (id: string) => void }) {
   const [data, setData] = useState<SavedBusinessProspects | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -299,7 +296,7 @@ export default function SavedBusinessProspectsList({ active, revision, areas, fo
                 {isMobile(prospect.phone ?? "") && (
                   <FollowUpButton compact prospect={prospect} followedUp={prospect.followedUp || followedUpIds.has(prospect.id)} onNotice={onChangeNotice} onDone={() => onFollowUp(prospect.id)} />
                 )}
-                <LeadActionButton prospect={prospect} onNotice={onChangeNotice} />
+                <LeadActionButton prospect={prospect} onNotice={onChangeNotice} onOpenLead={onOpenLead} />
                 {prospect.mapsUrl && (
                   <a
                     href={prospect.mapsUrl}

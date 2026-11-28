@@ -380,9 +380,11 @@ export default function CrmWorkspace({ email, signOutControl }: { email: string;
       return false;
     }
   }, []);
+  const lead = data?.leads.find((item) => item.id === selected);
+  const visibleLeadId = lead?.id;
   useEffect(() => { void refresh(); return () => loading.current?.abort(); }, [refresh]);
   useEffect(() => { if (section === "leads") void refresh(); }, [section, refresh]);
-  useEffect(() => { if (section === "leads" && selected) detailPanel.current?.focus(); }, [section, selected]);
+  useEffect(() => { if (section === "leads" && visibleLeadId) detailPanel.current?.focus(); }, [section, visibleLeadId]);
   useEffect(() => {
     if (reduceMotion || !content.current) return;
     const animation = animate(content.current, { opacity: [.86, 1], y: [4, 0] }, { duration: .17, ease: "easeOut" });
@@ -401,8 +403,6 @@ export default function CrmWorkspace({ email, signOutControl }: { email: string;
     setSection(id);
     closeMobileMenu();
   }
-  const lead = data?.leads.find((item) => item.id === selected);
-
   async function mutate(action: string, fields: Record<string, unknown>) {
     if (!lead || pending.current) return false;
     const command = { leadId: lead.id, action, ...fields };
@@ -483,7 +483,7 @@ export default function CrmWorkspace({ email, signOutControl }: { email: string;
       </> : null} />}
       {data && section === "pipeline" && <Pipeline data={data} openLead={openLead} />}
       {data && section === "tasks" && <DailyAction data={data} openLead={openLead} />}
-      <div hidden={section !== "business"}><BusinessProspectsForm active={section === "business"} followedUpIds={followedUpIds} onFollowUp={onFollowUp} onChangeNotice={setChangeNotice} /></div>
+      <div hidden={section !== "business"}><BusinessProspectsForm active={section === "business"} followedUpIds={followedUpIds} onFollowUp={onFollowUp} onChangeNotice={setChangeNotice} onOpenLead={openLead} /></div>
       {section === "whatsapp" && <WhatsAppOutreach followedUpIds={followedUpIds} onFollowUp={onFollowUp} onChangeNotice={setChangeNotice} openBusiness={() => setSection("business")} />}
       {section === "imports" && <><h1>Data Center</h1><div className="report-grid"><section className="surface"><LeadImportForm onImported={() => { void refresh(); }} onChangeNotice={setChangeNotice} /></section>
         <section className="surface"><h2>Impor terakhir</h2>{!data?.imports.length ? <p className="muted">Belum ada batch inbound yang tercatat.</p> : data.imports.map((batch) => <details key={batch.id}>
