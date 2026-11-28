@@ -4,27 +4,52 @@ import { sheetsConnection } from "./google-sheets.ts";
 
 const tab = "PROSPEK_BISNIS";
 const headers = ["business_id", "saved_at", "business_name", "category", "area", "phone", "google_maps_url", "website", "search_term"];
+const followUpHeader = "whatsapp_followed_up";
 const timeout = 12_000;
 
 function verifyHeaders(current: string[] | undefined) {
   if (!current || current.length !== headers.length || !headers.every((header, index) => current[index] === header)) throw new Error("Prospect sheet columns changed");
 }
 
-export async function readBusinessProspects(databaseId: string) {
+async function readProspectRows(databaseId: string) {
   const { client, spreadsheetUrl } = sheetsConnection(databaseId);
   const { data } = await client.request<{ values?: string[][] }>({
-    url: `${spreadsheetUrl}/values/${encodeURIComponent(`${tab}!A1:I`)}`,
+    url: `${spreadsheetUrl}/values/${encodeURIComponent(`${tab}!A1:J`)}`,
     params: { valueRenderOption: "FORMATTED_VALUE" }, timeout,
   });
   const [header, ...rows] = data.values ?? [];
-  verifyHeaders(header);
+  verifyHeaders(header?.slice(0, headers.length));
+  return { client, spreadsheetUrl, header, rows };
+}
+
+export async function readBusinessProspects(databaseId: string) {
+  const { header, rows } = await readProspectRows(databaseId);
   return {
     url: `https://docs.google.com/spreadsheets/d/${databaseId}/edit`,
-    prospects: rows.filter(([id, , name]) => id && name).reverse().map(([id, savedAt, name, category, area, phone, maps, , term]) => {
+    prospects: rows.filter(([id, , name]) => id && name).reverse().map(([id, savedAt, name, category, area, phone, maps, , term, followedUp]) => {
       const mapsUrl = URL.parse(maps ?? "");
-      return { id, savedAt, name, category, area, phone, term, mapsUrl: mapsUrl?.origin === "https://www.google.com" && mapsUrl.pathname === "/maps/search/" ? mapsUrl.href : null };
+      return { id, savedAt, name, category, area, phone, term, followedUp: header[9] === followUpHeader && followedUp === "yes", mapsUrl: mapsUrl?.origin === "https://www.google.com" && mapsUrl.pathname === "/maps/search/" ? mapsUrl.href : null };
     }),
   };
+}
+
+export async function markProspectFollowedUp(databaseId: string, id: string) {
+  const { client, spreadsheetUrl, header, rows } = await readProspectRows(databaseId);
+  const index = rows.findIndex(([rowId, , name]) => rowId === id && name);
+  if (index < 0) return false;
+  if (header[9] !== followUpHeader && (header[9] || rows.some((row) => row[9]))) {
+    throw new Error("Prospect follow-up column is already in use");
+  }
+  if (rows[index][9] !== "yes") {
+    await client.request({
+      method: "POST", url: `${spreadsheetUrl}/values:batchUpdate`, timeout,
+      data: { valueInputOption: "RAW", data: [
+        { range: `${tab}!J1`, values: [[followUpHeader]] },
+        { range: `${tab}!J${index + 2}`, values: [["yes"]] },
+      ] },
+    });
+  }
+  return true;
 }
 
 export type SavedBusinessProspects = Awaited<ReturnType<typeof readBusinessProspects>>;

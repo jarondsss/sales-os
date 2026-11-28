@@ -5,6 +5,7 @@ import type { SalesAreas } from "../lib/sales-areas";
 import { IconX } from "@tabler/icons-react";
 import { areaLabel, districtCode, districtCodes, jabodetabek } from "../lib/sales-references";
 import { SelectField, SelectGroup, SelectOption } from "./ui/select-field";
+import type { ChangeNotice } from "./loading";
 
 const endpoint = "/api/settings/sales-areas";
 
@@ -15,7 +16,7 @@ function Picked({ names, disabled, onRemove }: { names: string[]; disabled: bool
   </span>)}</div>;
 }
 
-export default function SalesAreaForm({ onSaved }: { onSaved?: () => void }) {
+export default function SalesAreaForm({ onSaved, onChangeNotice }: { onSaved?: () => void; onChangeNotice: (notice: ChangeNotice) => void }) {
   const [draft, setDraft] = useState<SalesAreas | null>(null);
   const [message, setMessage] = useState("Memuat area penjualan…");
   const [saving, setSaving] = useState(false);
@@ -45,7 +46,6 @@ export default function SalesAreaForm({ onSaved }: { onSaved?: () => void }) {
     event.preventDefault();
     if (!draft || saving) return;
     setSaving(true);
-    setMessage("Menyimpan area…");
     try {
       const visible = new Set(draft.primary.flatMap((city) => (jabodetabek[city] ?? []).map((name) => districtCode(city, name))));
       const primary = draft.primary.filter((city) => jabodetabek[city]);
@@ -56,14 +56,14 @@ export default function SalesAreaForm({ onSaved }: { onSaved?: () => void }) {
       });
       const data = await response.json();
       if (!response.ok) {
-        setMessage(data.error ?? "Area penjualan belum bisa disimpan.");
+        onChangeNotice({ text: data.error ?? "Area penjualan belum bisa disimpan.", failed: true });
         return;
       }
       setDraft(data);
-      setMessage("Area penjualan tersimpan.");
+      onChangeNotice({ text: "Area penjualan tersimpan." });
       onSaved?.();
     } catch {
-      setMessage("Area penjualan belum bisa disimpan. Coba lagi.");
+      onChangeNotice({ text: "Area penjualan belum bisa disimpan. Coba lagi.", failed: true });
     } finally {
       setSaving(false);
     }
@@ -88,7 +88,7 @@ export default function SalesAreaForm({ onSaved }: { onSaved?: () => void }) {
         </SelectField>
         <Picked names={draft.secondary.filter((code) => cities.some((city) => code.startsWith(`${city}:`)))} disabled={saving} onRemove={(name) => toggle("secondary", name)} />
         {others.length > 0 && <p className="muted">Area lama di luar daftar akan dihapus saat disimpan: {others.join(", ")}.</p>}
-        <button type="submit" className="button" disabled={saving}>Simpan area</button>
+        <button type="submit" className="button" disabled={saving}>{saving ? "Menyimpan…" : "Simpan area"}</button>
       </form>
     </>}
     <p role="status">{message}</p>

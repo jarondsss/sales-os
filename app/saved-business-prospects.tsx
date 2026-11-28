@@ -16,6 +16,7 @@ import { Fragment, useEffect, useState } from "react";
 import type { SavedBusinessProspects } from "../lib/business-prospect-db";
 import type { SalesAreas } from "../lib/sales-areas";
 import { areaLabel, jabodetabek, salesKeywords } from "../lib/sales-references";
+import type { ChangeNotice } from "./loading";
 import { InlineSelect, SelectGroup, SelectOption } from "./ui/select-field";
 
 const pageSize = 10;
@@ -44,7 +45,7 @@ function matchesIndustry(prospect: Prospect, selected: string) {
   });
 }
 
-export async function addProspectLead(prospect: Prospect) {
+async function addProspectLead(prospect: Prospect) {
   try {
     const response = await fetch("/api/imports/inbound", {
       method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
@@ -66,7 +67,7 @@ export async function addProspectLead(prospect: Prospect) {
   }
 }
 
-function LeadActionButton({ prospect, onNotice }: { prospect: Prospect; onNotice: (text: string) => void }) {
+function LeadActionButton({ prospect, onNotice }: { prospect: Prospect; onNotice: (notice: ChangeNotice) => void }) {
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
   const label = done ? "Sudah di daftar lead" : busy ? "Menyimpan ke lead…" : "Jadikan lead";
@@ -86,7 +87,7 @@ function LeadActionButton({ prospect, onNotice }: { prospect: Prospect; onNotice
         const result = await addProspectLead(prospect);
         setDone(result.ok);
         setBusy(false);
-        onNotice(`${prospect.name}: ${result.message}`);
+        onNotice({ text: `${prospect.name}: ${result.message}`, failed: !result.ok });
       }}
     >
       {done ? <IconCheck size={17} aria-hidden="true" /> : <IconUserPlus size={17} aria-hidden="true" />}
@@ -94,13 +95,60 @@ function LeadActionButton({ prospect, onNotice }: { prospect: Prospect; onNotice
   );
 }
 
-export default function SavedBusinessProspectsList({ active, revision, areas, onDraft }: { active: boolean; revision: number; areas?: SalesAreas | null; onDraft: (id: string) => void }) {
+export function FollowUpButton({ prospect, followedUp = prospect.followedUp, compact = false, disabled = false, onDone, onNotice }: {
+  prospect: Prospect;
+  followedUp?: boolean;
+  compact?: boolean;
+  disabled?: boolean;
+  onDone: () => void;
+  onNotice: (notice: ChangeNotice) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const label = followedUp ? "Sudah follow-up" : busy ? "Menyimpan status…" : "Tandai sudah follow-up";
+
+  async function mark() {
+    setBusy(true);
+    try {
+      const response = await fetch("/api/business-prospects", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: prospect.id }),
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        onNotice({ text: data.error ?? "Status follow-up belum bisa disimpan. Coba lagi.", failed: true });
+        return;
+      }
+      onDone();
+      onNotice({ text: `${prospect.name} ditandai sudah follow-up.` });
+    } catch {
+      onNotice({ text: "Status follow-up belum bisa disimpan. Coba lagi.", failed: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <button
+    type="button"
+    data-slot="button"
+    data-variant="outline"
+    data-state={followedUp ? "done" : undefined}
+    className={compact ? "icon-button" : "wa-send-cta"}
+    disabled={disabled || busy || followedUp}
+    title={compact ? label : undefined}
+    aria-label={compact ? `${label}: ${prospect.name}` : undefined}
+    onClick={mark}
+  >
+    {followedUp ? <IconCheck size={17} aria-hidden="true" /> : <IconBrandWhatsapp size={17} aria-hidden="true" />}
+    {!compact && <span>{label}</span>}
+  </button>;
+}
+
+export default function SavedBusinessProspectsList({ active, revision, areas, followedUpIds, onFollowUp, onChangeNotice }: { active: boolean; revision: number; areas?: SalesAreas | null; followedUpIds: ReadonlySet<string>; onFollowUp: (id: string) => void; onChangeNotice: (notice: ChangeNotice) => void }) {
   const [data, setData] = useState<SavedBusinessProspects | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [reload, setReload] = useState(0);
   const [page, setPage] = useState(1);
-  const [notice, setNotice] = useState("");
   const [filters, setFilters] = useState(emptyFilters);
   const [chips, setChips] = useState<FilterKey[]>(defaultChips);
 
@@ -173,7 +221,6 @@ export default function SavedBusinessProspectsList({ active, revision, areas, on
     </div>
     {loading && <p role="status">Memuat prospek tersimpan…</p>}
     {error && <p className="notice" role="alert">{error} <button type="button" className="text-button" onClick={() => setReload((value) => value + 1)}>Coba lagi</button></p>}
-    {notice && <p className="prospect-status" role="status">{notice}</p>}
     {!loading && !error && data && (total === 0 ? <p className="muted">Belum ada prospek bisnis yang disimpan.</p> : <>
       <div className="lead-toolbar saved-prospects-toolbar">
         <div className="lead-filter-bar">
@@ -250,19 +297,9 @@ export default function SavedBusinessProspectsList({ active, revision, areas, on
             <td className="prospect-actions">
               <div className="prospect-action-group">
                 {isMobile(prospect.phone ?? "") && (
-                  <button
-                    type="button"
-                    data-slot="button"
-                    data-variant="outline"
-                    className="icon-button"
-                    title="Siapkan pesan WhatsApp"
-                    aria-label={`Siapkan pesan WhatsApp untuk ${prospect.name}`}
-                    onClick={() => onDraft(prospect.id)}
-                  >
-                    <IconBrandWhatsapp size={17} aria-hidden="true" />
-                  </button>
+                  <FollowUpButton compact prospect={prospect} followedUp={prospect.followedUp || followedUpIds.has(prospect.id)} onNotice={onChangeNotice} onDone={() => onFollowUp(prospect.id)} />
                 )}
-                <LeadActionButton prospect={prospect} onNotice={setNotice} />
+                <LeadActionButton prospect={prospect} onNotice={onChangeNotice} />
                 {prospect.mapsUrl && (
                   <a
                     href={prospect.mapsUrl}

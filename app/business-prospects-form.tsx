@@ -6,12 +6,13 @@ import type { BusinessProspects } from "../lib/business-prospects";
 import type { SalesAreas } from "../lib/sales-areas";
 import { areaLabel, districtCodes, jabodetabek, salesKeywords } from "../lib/sales-references";
 import SavedBusinessProspectsList from "./saved-business-prospects";
+import type { ChangeNotice } from "./loading";
 import { SelectField, SelectGroup, SelectOption } from "./ui/select-field";
 
 const endpoint = "/api/business-prospects";
 const pageSize = 5;
 
-export default function BusinessProspectsForm({ active, onDraft }: { active: boolean; onDraft: (id: string) => void }) {
+export default function BusinessProspectsForm({ active, followedUpIds, onFollowUp, onChangeNotice }: { active: boolean; followedUpIds: ReadonlySet<string>; onFollowUp: (id: string) => void; onChangeNotice: (notice: ChangeNotice) => void }) {
   const [areas, setAreas] = useState<SalesAreas | null>(null);
   const [area, setArea] = useState("");
   const [term, setTerm] = useState("");
@@ -25,8 +26,7 @@ export default function BusinessProspectsForm({ active, onDraft }: { active: boo
   const [page, setPage] = useState(1);
   const savingRequest = useRef(false);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState("");
-  const [saved, setSaved] = useState<{ saved: number; duplicate: number; url: string } | null>(null);
+  const [savedUrl, setSavedUrl] = useState("");
   const [savedRevision, setSavedRevision] = useState(0);
 
   useEffect(() => {
@@ -63,8 +63,7 @@ export default function BusinessProspectsForm({ active, onDraft }: { active: boo
     setSearchError("");
     setResult(null);
     setPage(1);
-    setSaved(null);
-    setSaveError("");
+    setSavedUrl("");
     try {
       const response = await fetch(endpoint, {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -82,10 +81,9 @@ export default function BusinessProspectsForm({ active, onDraft }: { active: boo
   }
 
   async function save() {
-    if (!result?.signature || saved || savingRequest.current || pending.current) return;
+    if (!result?.signature || savedUrl || savingRequest.current || pending.current) return;
     savingRequest.current = true;
     setSaving(true);
-    setSaveError("");
     try {
       const { signature, ...preview } = result;
       const response = await fetch(endpoint, {
@@ -93,11 +91,12 @@ export default function BusinessProspectsForm({ active, onDraft }: { active: boo
         body: JSON.stringify({ result: preview, signature }),
       });
       const data = await response.json();
-      if (!response.ok) { setSaveError(data.error ?? "Hasil belum bisa disimpan."); return; }
-      setSaved(data);
+      if (!response.ok) { onChangeNotice({ text: data.error ?? "Hasil belum bisa disimpan.", failed: true }); return; }
+      setSavedUrl(data.url);
+      onChangeNotice({ text: `${data.saved} prospek disimpan · ${data.duplicate} sudah ada.` });
       setSavedRevision((value) => value + 1);
     } catch {
-      setSaveError("Penyimpanan belum terkonfirmasi. Coba simpan ulang hasil yang sama.");
+      onChangeNotice({ text: "Penyimpanan belum terkonfirmasi. Coba simpan ulang hasil yang sama.", failed: true });
     } finally {
       savingRequest.current = false;
       setSaving(false);
@@ -172,13 +171,12 @@ export default function BusinessProspectsForm({ active, onDraft }: { active: boo
             <span className="sr-only" role="status">Halaman {page} dari {pages}</span>
           </nav>}
           <div className="detail-section">
-            {result.signature ? <button className="button" type="button" disabled={saving || !!saved} onClick={() => { void save(); }}>{saving ? "Menyimpan…" : `Simpan ${result.candidates.length} hasil ke database`}</button> : <p className="muted">Database prospek belum dikonfigurasi.</p>}
-            {saveError && <p className="notice" role="alert">{saveError}</p>}
-            {saved && <p role="status">{saved.saved} disimpan · {saved.duplicate} sudah ada. <a href={saved.url} target="_blank" rel="noopener noreferrer">Buka database</a></p>}
+            {result.signature ? <button className="button" type="button" disabled={saving || !!savedUrl} onClick={() => { void save(); }}>{saving ? "Menyimpan…" : `Simpan ${result.candidates.length} hasil ke database`}</button> : <p className="muted">Database prospek belum dikonfigurasi.</p>}
+            {savedUrl && <p><a href={savedUrl} target="_blank" rel="noopener noreferrer">Buka database</a></p>}
           </div>
         </>)}
       </section>
     </div>
-    <SavedBusinessProspectsList active={active} revision={savedRevision} areas={areas} onDraft={onDraft} />
+    <SavedBusinessProspectsList active={active} revision={savedRevision} areas={areas} followedUpIds={followedUpIds} onFollowUp={onFollowUp} onChangeNotice={onChangeNotice} />
   </>;
 }

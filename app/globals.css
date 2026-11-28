@@ -37,7 +37,7 @@ a, button, input, select, textarea, summary { outline-offset: 3px; }
 :focus-visible { outline: 3px solid var(--focus); }
 :is(button, input, select, textarea, [data-slot="select-trigger"], [data-slot="select-content"], [data-slot="select-item"], .filter-add-btn, .filter-add-menu button, .filter-chip-remove, .wa-picker-popup li):is(:focus, :focus-visible) { outline: none; }
 :is(input, textarea):not(.filter-chip-val *):focus { border-color: var(--control); }
-li, small, .lead-id, .notice, .crm-message { overflow-wrap: anywhere; }
+li, small, .lead-id, .notice { overflow-wrap: anywhere; }
 .muted { color: var(--muted); }
 .lead-id { font-size: .78rem; letter-spacing: .01em; }
 .button, [data-slot="button"][data-variant="default"] { background: var(--accent); border-color: var(--accent); color: white; font-weight: 550; }
@@ -51,6 +51,9 @@ li, small, .lead-id, .notice, .crm-message { overflow-wrap: anywhere; }
 
 .page-loading { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgb(255 255 255 / .12); backdrop-filter: blur(6px); }
 .page-loading > svg { animation: page-loading-spin 1.6s linear infinite; }
+.change-notice { padding: 1rem; pointer-events: none; }
+.change-notice-panel { display: grid; justify-items: center; gap: .6rem; width: min(100%, 26rem); padding: 1.25rem; text-align: center; }
+.change-notice-panel p { margin: 0; overflow-wrap: anywhere; }
 @keyframes page-loading-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
   .page-loading > svg { animation: none; }
@@ -146,7 +149,7 @@ li, small, .lead-id, .notice, .crm-message { overflow-wrap: anywhere; }
 .stage-label { display: inline-block; width: fit-content; align-self: start; border-radius: .45rem; padding: .16rem .45rem; color: var(--muted); background: var(--subtle); font-size: .75rem; font-weight: 550; overflow-wrap: anywhere; }
 .activity-list li { display: grid; gap: .2rem; padding: .65rem 0; border-top: 1px solid var(--line); }
 .activity-list strong, .activity-list small { overflow-wrap: anywhere; }
-.notice, .crm-message { padding: .7rem .85rem; border: 1px solid #d8cec1; border-radius: 7px; background: #faf0e4; color: #663b21; }
+.notice { padding: .7rem .85rem; border: 1px solid #d8cec1; border-radius: 7px; background: #faf0e4; color: #663b21; }
 .workspace-content > .notice { margin-bottom: 1rem; }
 .detail-section { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: .6rem; }
 .lead-summary { color: var(--muted); }
@@ -251,7 +254,6 @@ li, small, .lead-id, .notice, .crm-message { overflow-wrap: anywhere; }
 .prospect-action-group { display: inline-flex; align-items: center; justify-content: flex-end; gap: .35rem; }
 .icon-button { width: 34px; min-width: 34px; min-height: 34px; padding: 0; border-radius: 7px; background: var(--surface); color: var(--ink); text-decoration: none; }
 .icon-button[data-state="done"] { border-color: var(--control); background: var(--subtle); }
-.prospect-status { margin: 0 0 .75rem; padding: .5rem .7rem; border: 1px solid var(--line); border-radius: 7px; background: var(--subtle); font-size: .8125rem; }
 .saved-prospects-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
 .saved-prospects-footer > p { margin: 0; font-size: .8125rem; font-variant-numeric: tabular-nums; }
 .prospects-pagination, [data-slot="pagination"] { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
@@ -318,7 +320,7 @@ li, small, .lead-id, .notice, .crm-message { overflow-wrap: anywhere; }
   .wa-generating > svg { animation: page-loading-spin 1.6s linear infinite; }
   .runner-working-text { animation: runner-shimmer 2.2s linear infinite; }
 }
-.wa-card-foot { display: flex; justify-content: flex-end; padding-top: .85rem; border-top: 1px solid var(--line); }
+.wa-card-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; padding-top: .85rem; border-top: 1px solid var(--line); }
 .wa-send-cta { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 36px; padding-inline: .85rem; }
 
 @media (prefers-reduced-motion: no-preference) and (min-width: 701px) {

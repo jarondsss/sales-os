@@ -11,6 +11,7 @@ export const consentLabel = { unknown: "Belum diketahui", granted: "Diizinkan", 
 const channelLabel = { whatsapp: "WhatsApp", phone: "Telepon", email: "Email", in_person: "Tatap muka" };
 const taskLabel: Record<string, string> = { open: "Terbuka", done: "Selesai", canceled: "Dibatalkan" };
 const leasingLabel: Record<string, string> = { pending: "Menunggu leasing", approved: "Kredit disetujui", rejected: "Kredit ditolak", not_required: "Tunai" };
+const evidenceOptions = ["Chat WhatsApp", "Catatan telepon", "Balasan email", "Catatan tatap muka"];
 
 export type Mutation = (action: string, fields: Record<string, unknown>) => Promise<boolean>;
 
@@ -40,28 +41,41 @@ function ChannelField({ value }: { value: string }) {
   </SelectField>;
 }
 
+function EvidenceField({ value }: { value: string }) {
+  const [selection, setSelection] = useState(value ? (evidenceOptions.includes(value) ? value : "custom") : "none");
+  const [customText, setCustomText] = useState(selection === "custom" ? value : "");
+
+  return <>
+    <SelectField label="Bukti izin" value={selection} onValueChange={setSelection}>
+      <SelectOption value="none">Belum diisi</SelectOption>
+      {evidenceOptions.map((option) => <SelectOption key={option} value={option}>{option}</SelectOption>)}
+      <SelectOption value="custom">Isi sendiri</SelectOption>
+    </SelectField>
+    {selection === "custom" ? <label>
+      Catatan bukti izin
+      <input name="evidence" maxLength={500} value={customText} onChange={(event) => setCustomText(event.target.value)} />
+    </label> : <input type="hidden" name="evidence" value={selection === "none" ? "" : selection} />}
+  </>;
+}
+
 function DateField({ label, today, min, future = false }: { label: string; today: string; min?: string; future?: boolean }) {
   return <label>{label}<input name="date" type="date" defaultValue={today} min={min} max={future ? undefined : today} required /></label>;
 }
 
 function CancelSpk({ leadName, today, min, mutate, busy }: { leadName: string; today: string; min: string; mutate: Mutation; busy: boolean }) {
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    setError("");
     const values = Object.fromEntries(new FormData(event.currentTarget));
     if (await mutate("cancel_spk", values)) setOpen(false);
-    else setError("Pembatalan belum terkonfirmasi. Periksa isian dan coba lagi.");
   }
 
-  return <ConfirmDialog open={open} onOpenChange={(value) => { if (!busy) { setOpen(value); setError(""); } }} trigger="Batalkan SPK" title="Batalkan SPK?" description={`SPK aktif untuk ${leadName} akan dicatat sebagai dibatalkan.`} busy={busy}>
+  return <ConfirmDialog open={open} onOpenChange={(value) => { if (!busy) setOpen(value); }} trigger="Batalkan SPK" title="Batalkan SPK?" description={`SPK aktif untuk ${leadName} akan dicatat sebagai dibatalkan.`} busy={busy}>
     <form className="alert-dialog-form" onSubmit={submit}>
       <DateField label="Tanggal pembatalan" today={today} min={min} />
       <label>Alasan batal<input name="reason" required maxLength={240} /></label>
-      {error && <p className="notice" role="alert">{error}</p>}
       <div className="alert-dialog-actions">
         <ConfirmCancel disabled={busy} />
         <Button type="submit" className="danger-action" disabled={busy}>{busy ? "Menyimpan…" : "Ya, batalkan SPK"}</Button>
@@ -70,7 +84,7 @@ function CancelSpk({ leadName, today, min, mutate, busy }: { leadName: string; t
   </ConfirmDialog>;
 }
 
-export default function CrmLead({ lead, data, busy, mutate, message }: { lead: Lead; data: CrmData; busy: boolean; mutate: Mutation; message: string }) {
+export default function CrmLead({ lead, data, busy, mutate }: { lead: Lead; data: CrmData; busy: boolean; mutate: Mutation }) {
   const orders = data.orders.filter((order) => order.leadId === lead.id);
   const activeOrders = orders.filter((order) => order.status !== "canceled" && !order.canceled);
   const order = activeOrders.length === 1 ? activeOrders[0] : undefined;
@@ -84,11 +98,10 @@ export default function CrmLead({ lead, data, busy, mutate, message }: { lead: L
 
   return <article className="lead-detail" aria-labelledby="lead-detail-title">
     <div className="section-heading">
-      <div><h2 id="lead-detail-title">{lead.name || lead.id}</h2><p className="muted lead-id">{lead.id}</p></div>
+      <h2 id="lead-detail-title">{lead.name || "Lead tanpa nama"}</h2>
       <span className="stage-label">{lead.stage}</span>
     </div>
-    <p className="lead-summary">{[lead.model, lead.area, data.sources[lead.source] ?? lead.source].filter(Boolean).join(" · ") || "Profil lead belum lengkap"}</p>
-    <p className={message ? "crm-message" : "sr-only"} role="status">{busy ? "Menyimpan perubahan…" : message}</p>
+    <p className="lead-summary">{[lead.model, lead.area].filter(Boolean).join(" · ") || "Profil lead belum lengkap"}</p>
 
     <section className="detail-section" aria-labelledby="pipeline-detail-title">
       <h3 id="pipeline-detail-title">Tahap dan SPK</h3>
@@ -119,7 +132,7 @@ export default function CrmLead({ lead, data, busy, mutate, message }: { lead: L
           {item.notes && <small>{item.notes}</small>}
         </li>)}
       </ul>}
-      {order && !order.delivered && <CancelSpk leadName={lead.name || lead.id} today={data.today} min={order.decision || order.signed} {...writable} />}
+      {order && !order.delivered && <CancelSpk leadName={lead.name || "lead tanpa nama"} today={data.today} min={order.decision || order.signed} {...writable} />}
       <details><summary>Riwayat tahap ({events.length})</summary>
         {events.length === 0 ? <p className="muted">Belum ada perpindahan tahap.</p> : <ul className="activity-list">
           {events.map((event) => <li key={event.id}><strong>{event.from} → {event.to}</strong><span>{event.time.slice(0, 16).replace("T", " ")}</span>{event.reason && <small>{event.reason}</small>}</li>)}
@@ -135,7 +148,7 @@ export default function CrmLead({ lead, data, busy, mutate, message }: { lead: L
           {Object.entries(consentLabel).map(([value, label]) => <SelectOption key={value} value={value} tone={value}>{label}</SelectOption>)}
         </SelectField>
         <ChannelField value={lead.channel} />
-        <label>Bukti atau alasan izin<input name="evidence" maxLength={500} defaultValue={lead.evidence} /></label>
+        <EvidenceField value={lead.evidence} />
       </ActionForm>
     </details>
 

@@ -5,7 +5,7 @@ import { IconArrowDown, IconArrowUp, IconBrandWhatsapp, IconCalendarEvent, IconC
 import { motion, useAnimate, useReducedMotion } from "motion/react";
 import { stages, type CrmData, type Lead } from "../lib/crm-model";
 import BusinessProspectsForm from "./business-prospects-form";
-import { LoadingOverlay } from "./loading";
+import { LoadingOverlay, type ChangeNotice } from "./loading";
 import CrmLead, { consentLabel } from "./crm-lead";
 import LeadImportForm from "./lead-import-form";
 import LeadIntentForm from "./lead-intent-form";
@@ -33,7 +33,7 @@ const filterMeta: Record<FilterKey, { label: string; op: string; placeholder?: s
   consent: { label: "Izin kontak", op: "is any of", options: Object.entries(consentLabel) },
   stage: { label: "Tahap", op: "is any of", options: stages.map((stage) => [stage, stage] as const) },
   intent: { label: "Intent", op: "is any of", options: Object.entries(bandLabels) },
-  query: { label: "Lead", op: "contains", placeholder: "Nama, ID, kontak…" },
+  query: { label: "Lead", op: "contains", placeholder: "Nama atau kontak…" },
   area: { label: "Area", op: "contains", placeholder: "Area…" },
   model: { label: "Produk", op: "contains", placeholder: "Produk…" },
   minimum: { label: "Skor", op: "≥", placeholder: "0–100" },
@@ -167,7 +167,7 @@ function Prospects({ data, selected, openLead, detail }: { data: CrmData; select
   const currentPage = Math.min(page, pages);
   const rows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   return <>
-    <div className="section-heading"><h1>Prospek</h1><span className="muted">{total} dari {data.leads.length} lead di Master Database</span></div>
+    <div className="section-heading"><h1>Prospek</h1></div>
     <div className="lead-layout">
       <section className="surface lead-table-card" aria-label="Daftar prospek">
         <FilterToolbar chips={chips} filters={filters} onSetFilter={setFilter} onToggleChip={toggleChip} onRemoveChip={removeChip} onClear={clearFilters} />
@@ -187,8 +187,7 @@ function Prospects({ data, selected, openLead, detail }: { data: CrmData; select
               </tr></thead>
               <tbody>{rows.map((lead) => <tr key={lead.id} data-selected={lead.id === selected || undefined}>
                 <th scope="row">
-                  <span className="prospect-name">{lead.name || lead.id}</span>
-                  <small className="muted lead-id">{[lead.id, data.sources[lead.source] || lead.source].filter(Boolean).join(" · ")}</small>
+                  <span className="prospect-name">{lead.name || "Lead tanpa nama"}</span>
                 </th>
                 <td>{lead.area || "—"}</td>
                 <td className="prospect-phone">
@@ -208,8 +207,8 @@ function Prospects({ data, selected, openLead, detail }: { data: CrmData; select
                     type="button"
                     variant="outline"
                     className="icon-button"
-                    title={`Edit ${lead.name || lead.id}`}
-                    aria-label={`Edit ${lead.name || lead.id}`}
+                    title={`Edit ${lead.name || "lead tanpa nama"}`}
+                    aria-label={`Edit ${lead.name || "lead tanpa nama"}`}
                     aria-haspopup="dialog"
                     aria-expanded={lead.id === selected}
                     onClick={() => openLead(lead.id)}
@@ -287,7 +286,7 @@ function Pipeline({ data, openLead }: { data: CrmData; openLead: OpenLead }) {
         <table data-slot="table" aria-label="Tabel Pipeline">
           <thead><tr>
             <th scope="col"><button type="button" className="table-sort-btn" onClick={() => toggleSort("name")}>Deal {sortIcon("name")}</button></th>
-            <th scope="col"><button type="button" className="table-sort-btn" onClick={() => toggleSort("area")}>Account {sortIcon("area")}</button></th>
+            <th scope="col"><button type="button" className="table-sort-btn" onClick={() => toggleSort("area")}>Area {sortIcon("area")}</button></th>
             <th scope="col"><button type="button" className="table-sort-btn" onClick={() => toggleSort("stage")}>Stage {sortIcon("stage")}</button></th>
             <th scope="col"><button type="button" className="table-sort-btn" onClick={() => toggleSort("model")}>Value {sortIcon("model")}</button></th>
             <th scope="col" className="pipeline-num"><button type="button" className="table-sort-btn" onClick={() => toggleSort("score")}>Prob. {sortIcon("score")}</button></th>
@@ -300,10 +299,10 @@ function Pipeline({ data, openLead }: { data: CrmData; openLead: OpenLead }) {
             return <tr key={lead.id} className="pipeline-row" onClick={() => openLead(lead.id)}>
               <th scope="row">
                 <button type="button" className="pipeline-deal-btn" onClick={(event) => { event.stopPropagation(); openLead(lead.id); }}>
-                  {lead.name || lead.id}
+                  {lead.name || "Lead tanpa nama"}
                 </button>
               </th>
-              <td>{[lead.area, data.sources[lead.source] || lead.source].filter(Boolean).join(" · ") || "—"}</td>
+              <td>{lead.area || "—"}</td>
               <td><Badge className="stage-label">{lead.stage}</Badge></td>
               <td className="pipeline-value">{valueText}</td>
               <td className="pipeline-num">{lead.score !== null ? `${lead.score}%` : "—"}</td>
@@ -327,7 +326,7 @@ function DailyAction({ data, openLead }: { data: CrmData; openLead: OpenLead }) 
       {tasks.length === 0 ? <p className="muted">Belum ada tugas.</p> : <ul className="activity-list">{tasks.map((task) => <li key={task.id}>
         <strong>{task.title}</strong><span>{[task.date, task.status === "canceled" ? "Dibatalkan" : task.status === "done" ? "Selesai" : "Terbuka"].join(" · ")}</span>
         {task.outcome && <small>{task.outcome}</small>}
-        {leads.has(task.leadId) && <button className="text-button" onClick={() => openLead(task.leadId)}>{leads.get(task.leadId)?.name || task.leadId}</button>}
+        {leads.has(task.leadId) && <button className="text-button" onClick={() => openLead(task.leadId)}>{leads.get(task.leadId)?.name || "Lead tanpa nama"}</button>}
       </li>)}</ul>}
     </section>)}
   </div></>;
@@ -344,11 +343,20 @@ export default function CrmWorkspace({ email, signOutControl }: { email: string;
     delay: !reduceMotion && mobileMenuOpen ? .12 : 0,
     ease: "easeInOut" as const,
   };
-  const [whatsAppProspect, setWhatsAppProspect] = useState("");
+  const [followedUpIds, setFollowedUpIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [changeNotice, setChangeNotice] = useState<ChangeNotice | null>(null);
+  useEffect(() => {
+    if (!changeNotice) return;
+    const timer = window.setTimeout(() => setChangeNotice(null), changeNotice.failed ? 5000 : 2200);
+    return () => window.clearTimeout(timer);
+  }, [changeNotice]);
+
+  function onFollowUp(id: string) {
+    setFollowedUpIds((current) => new Set(current).add(id));
+  }
   const [data, setData] = useState<CrmData | null>(null);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState("");
-  const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const detailPanel = useRef<HTMLDivElement>(null);
   const mobileMenuButton = useRef<HTMLButtonElement>(null);
@@ -381,8 +389,8 @@ export default function CrmWorkspace({ email, signOutControl }: { email: string;
     return () => animation.cancel();
   }, [section, reduceMotion, animate, content]);
 
-  function openLead(id: string) { setMessage(""); setSelected(id); setSection("leads"); }
-  function closeLead() { if (!busy) { setMessage(""); setSelected(""); } }
+  function openLead(id: string) { setSelected(id); setSection("leads"); }
+  function closeLead() { if (!busy) setSelected(""); }
   function closeMobileMenu() {
     if (!mobileMenuOpen) return;
     setMobileMenuOpen(false);
@@ -403,20 +411,20 @@ export default function CrmWorkspace({ email, signOutControl }: { email: string;
     retry.current = { data: fingerprint, id: requestId };
     pending.current = true;
     setBusy(true);
-    setMessage("");
+    setChangeNotice(null);
     try {
       const response = await fetch("/api/crm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...command, requestId }) });
       const payload = await response.json();
       if (!response.ok) {
         if (response.status < 500) retry.current = null;
-        setMessage(payload.error ?? "Perubahan belum tersimpan.");
+        setChangeNotice({ text: payload.error ?? "Perubahan belum tersimpan.", failed: true });
         return false;
       }
       retry.current = null;
-      setMessage(await refresh() ? "Perubahan tersimpan." : "Perubahan tersimpan. Muat ulang untuk melihat data terbaru.");
+      setChangeNotice({ text: await refresh() ? "Perubahan tersimpan." : "Perubahan tersimpan. Muat ulang untuk melihat data terbaru." });
       return true;
     } catch {
-      setMessage("Perubahan belum terkonfirmasi. Coba simpan ulang dengan isian yang sama.");
+      setChangeNotice({ text: "Perubahan belum terkonfirmasi. Coba simpan ulang dengan isian yang sama.", failed: true });
       return false;
     } finally {
       pending.current = false;
@@ -470,21 +478,30 @@ export default function CrmWorkspace({ email, signOutControl }: { email: string;
           <Button type="button" variant="outline" className="icon-button lead-modal-close" aria-label="Tutup detail prospek" title="Tutup" disabled={busy} onClick={closeLead}>
             <IconX size={17} aria-hidden="true" />
           </Button>
-          <CrmLead key={lead.id} {...{ lead, data, busy, mutate, message }} />
+          <CrmLead key={lead.id} {...{ lead, data, busy, mutate }} />
         </div>
       </> : null} />}
       {data && section === "pipeline" && <Pipeline data={data} openLead={openLead} />}
       {data && section === "tasks" && <DailyAction data={data} openLead={openLead} />}
-      <div hidden={section !== "business"}><BusinessProspectsForm active={section === "business"} onDraft={(id) => { setWhatsAppProspect(id); setSection("whatsapp"); }} /></div>
-      {section === "whatsapp" && <WhatsAppOutreach initialId={whatsAppProspect} openBusiness={() => setSection("business")} />}
-      {section === "imports" && <><h1>Data Center</h1><div className="report-grid"><section className="surface"><LeadImportForm onImported={() => { void refresh(); }} /></section>
+      <div hidden={section !== "business"}><BusinessProspectsForm active={section === "business"} followedUpIds={followedUpIds} onFollowUp={onFollowUp} onChangeNotice={setChangeNotice} /></div>
+      {section === "whatsapp" && <WhatsAppOutreach followedUpIds={followedUpIds} onFollowUp={onFollowUp} onChangeNotice={setChangeNotice} openBusiness={() => setSection("business")} />}
+      {section === "imports" && <><h1>Data Center</h1><div className="report-grid"><section className="surface"><LeadImportForm onImported={() => { void refresh(); }} onChangeNotice={setChangeNotice} /></section>
         <section className="surface"><h2>Impor terakhir</h2>{!data?.imports.length ? <p className="muted">Belum ada batch inbound yang tercatat.</p> : data.imports.map((batch) => <details key={batch.id}>
           <summary>{batch.date} · {batch.accepted} diterima · {batch.duplicate} duplikat · {batch.invalid} invalid</summary>
           <p className="lead-id">{batch.id}</p>{batch.issues.length > 0 && <ul className="activity-list">{batch.issues.map((row) => <li key={row.row}>Baris {row.row} · {row.issue || row.status}</li>)}</ul>}
         </details>)}</section></div><div className="surface simulation"><details><summary>Uji intent tanpa lead</summary><LeadIntentForm /></details></div></>}
-      {section === "settings" && <><h1>Pengaturan</h1><div className="report-grid"><section className="surface"><SpkTargetForm onSaved={() => { void refresh(); }} /></section>
-        <div className="surface"><SalesAreaForm onSaved={() => { void refresh(); }} /></div></div></>}
+      {section === "settings" && <><h1>Pengaturan</h1><div className="report-grid"><section className="surface"><SpkTargetForm onSaved={() => { void refresh(); }} onChangeNotice={setChangeNotice} /></section>
+        <div className="surface"><SalesAreaForm onSaved={() => { void refresh(); }} onChangeNotice={setChangeNotice} /></div></div></>}
     </main>
     </div>
-  </div>{!data && !error && <LoadingOverlay />}</>;
+  </div>
+    {!data && !error && <LoadingOverlay />}
+    {busy && <LoadingOverlay label="Menyimpan perubahan…" />}
+    <div role="status" className={changeNotice ? "page-loading change-notice" : "sr-only"}>
+      {changeNotice && <div className="surface change-notice-panel">
+        {changeNotice.failed ? <IconX size={28} aria-hidden="true" /> : <IconCheck size={28} aria-hidden="true" />}
+        <p>{changeNotice.text}</p>
+      </div>}
+    </div>
+  </>;
 }

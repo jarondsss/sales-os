@@ -11,7 +11,16 @@ export async function accessError() {
   return null;
 }
 
-export function jsonWriteError(request: Request, origin = new URL(request.url).origin) {
+export function jsonWriteError(request: Request, origin?: string) {
+  if (!origin) {
+    const url = new URL(request.url);
+    const host = request.headers.get("host")?.toLowerCase();
+    // Next.js normalizes loopback addresses to localhost in the internal URL.
+    origin = url.hostname === "localhost" && host &&
+      [`127.0.0.1${url.port ? `:${url.port}` : ""}`, `[::1]${url.port ? `:${url.port}` : ""}`].includes(host)
+      ? `${url.protocol}//${host}`
+      : url.origin;
+  }
   if (request.headers.get("origin") !== origin) {
     return json({ error: "Perubahan harus dikirim dari Sales OS." }, 403);
   }

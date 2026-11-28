@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import type { ChangeNotice } from "./loading";
 
 const targetUrl = "/api/settings/spk-target";
 
-export default function SpkTargetForm({ onSaved }: { onSaved?: () => void } = {}) {
+export default function SpkTargetForm({ onSaved, onChangeNotice }: { onSaved?: () => void; onChangeNotice: (notice: ChangeNotice) => void }) {
   const [target, setTarget] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("Memuat target SPK…");
@@ -30,7 +31,6 @@ export default function SpkTargetForm({ onSaved }: { onSaved?: () => void } = {}
     event.preventDefault();
     const value = Number(new FormData(event.currentTarget).get("monthlySpkTarget"));
     setSaving(true);
-    setMessage("Menyimpan target SPK…");
 
     try {
       const response = await fetch(targetUrl, {
@@ -39,10 +39,13 @@ export default function SpkTargetForm({ onSaved }: { onSaved?: () => void } = {}
         body: JSON.stringify({ monthlySpkTarget: value }),
       });
       const data = await response.json();
-      setMessage(response.ok ? `Target tersimpan. ${data.monthlySpkTarget} SPK per bulan.` : data.error);
+      onChangeNotice({
+        text: response.ok ? `Target tersimpan. ${data.monthlySpkTarget} SPK per bulan.` : data.error ?? "Target belum bisa disimpan.",
+        failed: !response.ok,
+      });
       if (response.ok) onSaved?.();
     } catch {
-      setMessage("Target belum bisa disimpan. Coba lagi.");
+      onChangeNotice({ text: "Target belum bisa disimpan. Coba lagi.", failed: true });
     } finally {
       setSaving(false);
     }
@@ -55,7 +58,7 @@ export default function SpkTargetForm({ onSaved }: { onSaved?: () => void } = {}
         <form onSubmit={saveTarget}>
           <label htmlFor="monthly-spk-target">SPK per bulan</label>{" "}
           <input id="monthly-spk-target" name="monthlySpkTarget" type="number" min="1" step="1" required defaultValue={target} readOnly={saving} style={{ width: "7rem" }} />{" "}
-          <button type="submit" disabled={saving}>Simpan target</button>
+          <button type="submit" disabled={saving}>{saving ? "Menyimpan…" : "Simpan target"}</button>
         </form>
       )}
       <p role="status">{message}</p>

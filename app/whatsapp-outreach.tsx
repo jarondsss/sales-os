@@ -3,15 +3,16 @@
 import { IconCheck, IconChevronDown, IconCopy, IconExternalLink, IconFolder, IconInnerShadowTop, IconPencil } from "@tabler/icons-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { SavedBusinessProspects } from "../lib/business-prospect-db";
-import { addProspectLead } from "./saved-business-prospects";
+import { FollowUpButton } from "./saved-business-prospects";
+import type { ChangeNotice } from "./loading";
 
 const flyerFolder = "https://drive.google.com/drive/folders/1Zt2gUJ-fgyJlEXvgEZ8tC9LNHh8x1acq";
 const whatsappWeb = "https://web.whatsapp.com";
 const isMobile = (phone: string) => /^\+628[1-9]\d{7,10}$/.test(phone);
 
-export default function WhatsAppOutreach({ initialId, openBusiness }: { initialId: string; openBusiness: () => void }) {
-  const [prospects, setProspects] = useState<SavedBusinessProspects["prospects"] | null>(null);
-  const [selectedId, setSelectedId] = useState(initialId);
+export default function WhatsAppOutreach({ followedUpIds, onFollowUp, onChangeNotice, openBusiness }: { followedUpIds: ReadonlySet<string>; onFollowUp: (id: string) => void; onChangeNotice: (notice: ChangeNotice) => void; openBusiness: () => void }) {
+  const [savedProspects, setSavedProspects] = useState<SavedBusinessProspects["prospects"] | null>(null);
+  const [selectedId, setSelectedId] = useState("");
   const [message, setMessage] = useState("");
   const [flyer, setFlyer] = useState("");
   const [query, setQuery] = useState("");
@@ -35,8 +36,8 @@ export default function WhatsAppOutreach({ initialId, openBusiness }: { initialI
         if (controller.signal.aborted) return;
         if (!response.ok) { setError(data.error ?? "Prospek belum bisa dimuat."); return; }
         const saved: SavedBusinessProspects = data;
-        const available = saved.prospects.filter((prospect) => isMobile(prospect.phone ?? ""));
-        setProspects(available);
+        const available = saved.prospects.filter((prospect) => !prospect.followedUp && isMobile(prospect.phone ?? ""));
+        setSavedProspects(available);
         setSelectedId((current) => available.some((prospect) => prospect.id === current) ? current : available.length === 1 ? available[0].id : "");
       } catch {
         if (!controller.signal.aborted) setError("Prospek belum bisa dimuat.");
@@ -46,6 +47,7 @@ export default function WhatsAppOutreach({ initialId, openBusiness }: { initialI
     return () => controller.abort();
   }, [retry]);
 
+  const prospects = savedProspects?.filter((prospect) => !followedUpIds.has(prospect.id));
   const selected = prospects?.find((prospect) => prospect.id === selectedId);
   const search = query.trim().toLowerCase();
   const visible = prospects?.filter((prospect) => [prospect.name, prospect.area, prospect.phone].some((value) => value?.toLowerCase().includes(search))
@@ -135,7 +137,7 @@ export default function WhatsAppOutreach({ initialId, openBusiness }: { initialI
         {error ? <p className="notice" role="alert">{error} <button type="button" className="text-button" onClick={() => { setError(""); setRetry((value) => value + 1); }}>Coba lagi</button></p>
           : !prospects ? <p className="muted" role="status">Memuat prospek tersimpan…</p>
           : prospects.length === 0 ? <div className="wa-empty">
-            <p className="muted">Belum ada prospek tersimpan dengan nomor HP.</p>
+            <p className="muted">Tidak ada prospek dengan nomor HP yang menunggu follow-up.</p>
             <button type="button" className="button" onClick={openBusiness}>Buka Cari bisnis</button>
           </div>
           : <>
@@ -226,10 +228,14 @@ export default function WhatsAppOutreach({ initialId, openBusiness }: { initialI
         </label>
         {flyer.trim() && !usableFlyer && <p className="select-error" role="status">Pakai link flyer yang diawali https://.</p>}
         <div className="wa-card-foot">
-          <button className="button wa-send-cta" type="button" disabled={!draft || generating} onClick={() => { if (!draft) return; void navigator.clipboard.writeText(draft).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); void addProspectLead(selected); }); }}>
+          <button className="button wa-send-cta" type="button" disabled={!draft || generating} onClick={() => { if (!draft) return; void navigator.clipboard.writeText(draft).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }); }}>
             {copied ? <IconCheck size={16} aria-hidden="true" /> : <IconCopy size={16} aria-hidden="true" />}
             <span>{copied ? "Tersalin" : "Salin pesan"}</span>
           </button>
+          {selected && <FollowUpButton key={selected.id} prospect={selected} disabled={generating} onNotice={onChangeNotice} onDone={() => {
+            onFollowUp(selected.id);
+            setSelectedId((current) => current === selected.id ? "" : current);
+          }} />}
         </div>
       </>}
     </section>

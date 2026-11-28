@@ -1,10 +1,12 @@
 import { IconInnerShadowTop } from "@tabler/icons-react";
 
-export function LoadingOverlay() {
+export type ChangeNotice = { text: string; failed?: boolean };
+
+export function LoadingOverlay({ label = "Memuat halaman…" }: { label?: string } = {}) {
   return (
     <div className="page-loading" role="status">
       <IconInnerShadowTop size={44} aria-hidden="true" />
-      <span className="sr-only">Memuat halaman…</span>
+      <span className="sr-only">{label}</span>
     </div>
   );
 }
