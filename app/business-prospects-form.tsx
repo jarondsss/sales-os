@@ -1,7 +1,7 @@
 "use client";
 
 import { IconChevronLeft, IconChevronRight, IconInnerShadowTop } from "@tabler/icons-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { BusinessProspects } from "../lib/business-prospects";
 import type { SalesAreas } from "../lib/sales-areas";
 import { areaLabel, districtCodes, jabodetabek, salesKeywords } from "../lib/sales-references";
@@ -28,6 +28,7 @@ export default function BusinessProspectsForm({ active, followedUpIds, onFollowU
   const [saving, setSaving] = useState(false);
   const [savedUrl, setSavedUrl] = useState("");
   const [savedRevision, setSavedRevision] = useState(0);
+  const keywordListId = useId();
 
   useEffect(() => {
     if (!active) return;
@@ -67,7 +68,7 @@ export default function BusinessProspectsForm({ active, followedUpIds, onFollowU
     try {
       const response = await fetch(endpoint, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ term, area }),
+        body: JSON.stringify({ term: term.trim(), area }),
       });
       const data = await response.json();
       if (!response.ok) { setSearchError(data.error ?? "Pencarian gagal. Coba lagi."); return; }
@@ -115,9 +116,13 @@ export default function BusinessProspectsForm({ active, followedUpIds, onFollowU
         {loading && <p role="status">Memuat area penjualan…</p>}
         {loadError && <p className="notice" role="alert">{loadError} <button type="button" className="text-button" onClick={() => setReload((value) => value + 1)}>Coba lagi</button></p>}
         {!loading && !loadError && areas && (areas.primary.length || areas.secondary.length ? <form className="crm-form business-search-form" onSubmit={search}>
-          <SelectField label="Kata kunci" placeholder="Pilih kata kunci" required value={term} disabled={searching} onValueChange={setTerm}>
-            {Object.entries(salesKeywords).map(([group, words]) => <SelectGroup key={group} label={group}>{words.map((word) => <SelectOption key={word} value={word}>{word}</SelectOption>)}</SelectGroup>)}
-          </SelectField>
+          <label>
+            <span>Kata kunci</span>
+            <input type="search" list={keywordListId} placeholder="Ketik atau pilih kata kunci" required maxLength={100} value={term} disabled={searching} onChange={(event) => setTerm(event.target.value)} />
+            <datalist id={keywordListId}>
+              {Object.entries(salesKeywords).flatMap(([group, words]) => words.map((word) => <option key={word} value={word}>{group}</option>))}
+            </datalist>
+          </label>
           <SelectField label="Area penjualan" placeholder="Pilih area" required value={area} disabled={searching} onValueChange={setArea}>
             {areas.primary.length > 0 && <SelectGroup label="Area utama">{areas.primary.map((name) => <SelectOption key={name} value={name} tone="granted">{name}</SelectOption>)}</SelectGroup>}
             {areas.secondary.length > 0 && <SelectGroup label="Area sekunder">{areas.secondary.map((code) => <SelectOption key={code} value={code} tone="medium">{areaLabel(code)}</SelectOption>)}</SelectGroup>}

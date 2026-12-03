@@ -25,3 +25,14 @@ export const salesKeywords: Record<string, string[]> = {
   "Angkutan penumpang": ["rental mobil", "sewa mobil", "travel wisata", "tour and travel", "shuttle", "antar jemput sekolah", "transportasi karyawan"],
   "Operasional usaha": ["kontraktor", "developer perumahan", "perusahaan outsourcing", "distributor farmasi", "klinik", "apotek", "sekolah swasta", "pesantren", "koperasi"],
 };
+
+export function extraSalesKeywords(terms: Iterable<string | undefined>) {
+  const seen = new Set(["all", ...Object.keys(salesKeywords), ...Object.values(salesKeywords).flat()].map((word) => word.toLowerCase()));
+  const extra: string[] = [];
+  for (const raw of terms) {
+    const term = raw?.trim() ?? "";
+    const key = term.toLowerCase();
+    if (term && !seen.has(key)) { seen.add(key); extra.push(term); }
+  }
+  return extra;
+}

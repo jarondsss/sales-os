@@ -15,7 +15,7 @@ import {
 import { Fragment, useEffect, useState } from "react";
 import type { SavedBusinessProspects } from "../lib/business-prospect-db";
 import type { SalesAreas } from "../lib/sales-areas";
-import { areaLabel, jabodetabek, salesKeywords } from "../lib/sales-references";
+import { areaLabel, extraSalesKeywords, jabodetabek, salesKeywords } from "../lib/sales-references";
 import type { ChangeNotice } from "./loading";
 import { InlineSelect, SelectGroup, SelectOption } from "./ui/select-field";
 
@@ -37,7 +37,7 @@ function matchesArea(prospectArea: string, selected: string) {
 function matchesIndustry(prospect: Prospect, selected: string) {
   if (!selected) return true;
   const words = salesKeywords[selected] ?? [selected];
-  const term = (prospect.term ?? "").toLowerCase();
+  const term = (prospect.term ?? "").trim().toLowerCase();
   const category = (prospect.category ?? "").toLowerCase();
   return words.some((word) => {
     const w = word.toLowerCase();
@@ -204,6 +204,7 @@ export default function SavedBusinessProspectsList({ active, revision, areas, fo
   const secondaryAreas = Array.from(new Set((areas?.secondary ?? []).map(areaLabel).filter(Boolean)));
   const knownAreas = new Set([...primaryAreas, ...secondaryAreas]);
   const extraAreas = Array.from(new Set(allProspects.map((prospect) => areaLabel(prospect.area ?? "")).filter((name) => name && !knownAreas.has(name))));
+  const extraTerms = extraSalesKeywords(allProspects.map((prospect) => prospect.term));
 
   return <section className="surface simulation" aria-labelledby="saved-business-heading">
     <div className="section-heading">
@@ -238,6 +239,9 @@ export default function SavedBusinessProspectsList({ active, revision, areas, fo
                 {Object.entries(salesKeywords).map(([group, words]) => <SelectGroup key={group} label={group}>
                   {words.map((word) => <SelectOption key={word} value={word}>{word}</SelectOption>)}
                 </SelectGroup>)}
+                {extraTerms.length > 0 && <SelectGroup label="Kata kunci tersimpan">
+                  {extraTerms.map((word) => <SelectOption key={word} value={word}>{word}</SelectOption>)}
+                </SelectGroup>}
               </InlineSelect>}
             </div>
             <button type="button" className="filter-chip-remove" title={`Hapus filter ${filterLabels[key]}`} aria-label={`Hapus filter ${filterLabels[key]}`} onClick={() => removeChip(key)}>

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { reviewPlaces } from "../lib/business-prospects.ts";
+import { extraSalesKeywords } from "../lib/sales-references.ts";
 
 test("review requires a listed Indonesian mobile number and keeps only eligible businesses", () => {
   const place = {
@@ -42,4 +43,11 @@ test("review requires a listed Indonesian mobile number and keeps only eligible 
   assert.equal(reviewPlaces(JSON.stringify({ ...place, address: "Setu, Kab. Bekasi" }), "Kota Tangerang Selatan:Setu").area_matches, 0);
   const batch = Array.from({ length: 105 }, (_, i) => JSON.stringify({ ...place, place_id: `id-${i}`, phone: `0812-0000-${String(i).padStart(4, "0")}` })).join("\n");
   assert.equal(reviewPlaces(batch, "Ciputat").candidates.length, 100);
+});
+
+test("extraSalesKeywords collects unique custom terms without built-ins", () => {
+  assert.deepEqual(
+    extraSalesKeywords(["", "  ", "all", "Antar barang", "Katering", " bengkel ", "Bengkel", "cuci mobil"]),
+    ["bengkel", "cuci mobil"],
+  );
 });
